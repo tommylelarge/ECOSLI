@@ -174,6 +174,9 @@ Private Sub RecupererDonneesPBS_EMMST()
     tDES_PBS = DS1.Range("Providor[DESIGNATION (issue de PBS)]")
     tDES_MEF = DS1.Range("Providor[DESIGNATION (mise en forme pour copier dans Providor : construite à partir de celle de la PBS et de la désignation issue de BdD (ORCHESTRA)))]")
     tSS = DS1.Range("Providor[SOUS SYSTÈME (copiés de la PBS et classifiés selon génériques)]")
+
+    ' Fiche EMMST supplementaire pour l'outillage Dataplug adapter (si PBS concernee)
+    Call AjouterLigneDataplugAdapter_EMMST
     
 End Sub
 
@@ -816,3 +819,81 @@ Private Function ExtraireDataSourceDepuisConnStr(ByVal connStr As String) As Str
     ExtraireDataSourceDepuisConnStr = Mid$(connStr, debut, posFin - debut)
 End Function
 
+
+' =========================================================================
+' SECTION : FICHE EMMST DATAPLUG ADAPTER (depuis 2026-12-23)
+' =========================================================================
+' Le Dataplug adapter (DTR_DATAPLUG_ADAPTER) est un outillage pose en dur
+' dans la Tool List du Providor. Il n'est pas dans la PBS, donc aucune fiche
+' EMMST n'etait generee pour lui. Si la PBS contient au moins une ligne
+' Dataplug (hors GES), on ajoute une ligne virtuelle N+1 aux tableaux PBS :
+' le process standard (index, fiche, statut, lien hypertexte) s'applique
+' ensuite tel quel.
+' =========================================================================
+
+
+' =========================================================================
+' PROCEDURE: AjouterLigneDataplugAdapter_EMMST
+' =========================================================================
+' Entrees : tDTR, tDES_PBS, tDES_MEF, tSS (lus depuis DATA_ASL), langue.
+' Sorties : les 4 tableaux etendus d'une ligne (DTR Dataplug adapter) si
+'           une designation PBS contient "DATAPLUG" sans contenir "GES".
+'           Aucun ajout si le DTR Dataplug adapter est deja dans la PBS.
+Private Sub AjouterLigneDataplugAdapter_EMMST()
+
+    Dim i As Long
+    Dim des As String
+    Dim besoin As Boolean
+
+    besoin = False
+
+    For i = 1 To UBound(tDTR, 1)
+
+        ' DTR deja present en PBS : sa fiche est generee par le process standard
+        If UCase$(NzStr(tDTR(i, 1))) = DTR_DATAPLUG_ADAPTER Then Exit Sub
+
+        ' Designation mise en forme prioritaire, repli sur la designation PBS
+        des = NzStr(tDES_MEF(i, 1))
+        If des = "" Or des = "NA" Then des = NzStr(tDES_PBS(i, 1))
+
+        ' Meme regle que D_Providor_Maintenance.AjouterDataplugAdapter
+        If InStr(1, des, "DATAPLUG", vbTextCompare) <> 0 _
+           And InStr(1, des, "GES", vbTextCompare) = 0 Then
+            besoin = True
+        End If
+
+    Next i
+
+    If Not besoin Then Exit Sub
+
+    tDTR = AjouterLigneTableau_EMMST(tDTR, DTR_DATAPLUG_ADAPTER)
+    tDES_PBS = AjouterLigneTableau_EMMST(tDES_PBS, DES_DATAPLUG_ADAPTER)
+    tDES_MEF = AjouterLigneTableau_EMMST(tDES_MEF, DES_DATAPLUG_ADAPTER)
+    tSS = AjouterLigneTableau_EMMST(tSS, IIf(langue = "FR", "Outillage", "Tooling"))
+
+End Sub
+
+' =========================================================================
+' FONCTION: AjouterLigneTableau_EMMST
+' =========================================================================
+' Entrees : t = tableau 2D (1 To N, 1 To 1) issu d'un Range.Value,
+'           valeur = valeur a poser sur la nouvelle ligne.
+' Sortie  : copie de t en (1 To N + 1, 1 To 1) avec valeur en derniere ligne
+'           (ReDim Preserve ne permet pas d'etendre la 1ere dimension).
+Private Function AjouterLigneTableau_EMMST(ByRef t As Variant, ByVal valeur As Variant) As Variant
+
+    Dim res() As Variant
+    Dim i As Long
+    Dim n As Long
+
+    n = UBound(t, 1)
+    ReDim res(1 To n + 1, 1 To 1)
+
+    For i = 1 To n
+        res(i, 1) = t(i, 1)
+    Next i
+    res(n + 1, 1) = valeur
+
+    AjouterLigneTableau_EMMST = res
+
+End Function

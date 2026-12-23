@@ -280,7 +280,7 @@ Public Sub remplissage_skillAndcontrolSheets()
     
     STRSEL = "SELECT [Prix SPARE catalogue a date_PRODUIT], [Prix SPARE manuel_PRODUIT] " & _
              "FROM [Produit$] " & _
-             "WHERE DTR = 'DTR0000222700'"
+             "WHERE DTR = '" & DTR_DATAPLUG_ADAPTER & "'"
     
     Call open_REQSEL(STRSEL)
     
@@ -301,7 +301,7 @@ Public Sub remplissage_skillAndcontrolSheets()
     With TL
         .Cells(4, tl_col.Update) = "A0"
         .Cells(4, tl_col.Name) = "DATAPLUG ADAPTER"
-        .Cells(4, tl_col.PartNumber) = "DTR0000222700"
+        .Cells(4, tl_col.PartNumber) = DTR_DATAPLUG_ADAPTER
         .Cells(4, tl_col.AcquisitionCost) = price
         .Cells(4, tl_col.Currency) = "EUR"
         .Cells(4, tl_col.ToolType) = "OS - Specific tools"

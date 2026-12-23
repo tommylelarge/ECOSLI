@@ -552,6 +552,12 @@ End Type
 Public Projets_SLI_type As Projets_SLI_Col
 
 ' =========================================================================
+' DATAPLUG ADAPTER - outillage ajoute en dur (Tool List Providor + fiche EMMST)
+' =========================================================================
+Public Const DTR_DATAPLUG_ADAPTER As String = "DTR0000222700"
+Public Const DES_DATAPLUG_ADAPTER As String = "DATAPLUG ADAPTER"
+
+' =========================================================================
 ' TYPE STRUCTURÉ - BREAKDOWN STRUCTURE
 ' =========================================================================
 Public Type bs_col
