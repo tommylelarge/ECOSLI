@@ -762,8 +762,23 @@ Private Function CalculerMeQDTR_Optim(ByVal dictTable As Object, _
         Exit Function
     End If
 
+    ' TachesATM : la regle "Outillage specifique" depend du Node type du
+    ' Produit, absent de la table Taches_ATM. On l'injecte dans chaque ligne
+    ' depuis le cache Produit charge par SIRUS_RemplirListViewGeneration.
+    Dim sColNodeType As String
+    Dim sNodeTypeProduit As String
+    If sTable = "TachesATM" Then
+        sColNodeType = "Node type Produit (LRU/SRU" & ChrW(&H2026) & ")_PRODUIT"
+        If Not dictProduit_Rows Is Nothing Then
+            If dictProduit_Rows.Exists(dtr) Then
+                sNodeTypeProduit = CStr(dictProduit_Rows(dtr)(1)(sColNodeType))
+            End If
+        End If
+    End If
+
     Set rows = dictTable(dtr)
     For Each row In rows
+        If sTable = "TachesATM" Then row(sColNodeType) = sNodeTypeProduit
         Set res = SIRUS_MeQLigne(row, sTable, col)
         totObl = totObl + CLng(res("nbObl"))
         totRempli = totRempli + CLng(res("nbRempli"))

@@ -23,7 +23,7 @@ Public Const SIRUS_CONFIG_LISTOBJ  As String = "tblSIRUSConfig"
 ' O1 de SIRUS_Config par SIRUS_VerifierConfigAJour : si different,
 ' force le rebuild automatique (au prochain Ctrl+W). Permet d eviter
 ' que les ingenieurs ASL aient un config obsolete apres une maj du .xlam.
-Public Const SIRUS_CONFIG_VERSION  As String = "2026-10-23-v6"
+Public Const SIRUS_CONFIG_VERSION  As String = "2026-12-23-v7"
 
 ' Noms de table (valeurs de la colonne "Table" du config)
 Public Const SIRUS_TBL_PRODUIT     As String = "Produit"
@@ -357,11 +357,15 @@ End Sub
 ' PEUPLEMENT DU CONFIG POUR LA TABLE TACHES ATM
 ' =========================================================================
 ' Brief v0.2 section 6.2.
-' Obligatoires : DTR, Rang, Langue, HARD/SOFT, Description (rang 3 & 4).
-' Regles metier :
-'   * "Torque Tighten" dans Description ==> critere "N.m" attendu
-'   * Rang 2.1 / 5.1 ET NodeType >= SRU ==> Banc test attendu
-'   * Coherence HARD/SOFT InfoATM <==> TachesATM
+' Matrice MeQ TachesATM validee Thomas 2026-12-23 :
+' Obligatoires : DTR, Rang, Langue, HARD/SOFT, Description.
+' Conditionnels (regles dans G_SIRUS_Regles.EstObligatoire_TachesATM) :
+'   * Criteres dimensionnels : Description evoque couple ou visserie
+'     (contenu N.m / M + chiffre controle par SIRUS_RegleConformite)
+'   * Outillage specifique : Rang 2-1 / 5-1 ET Node type Produit = SRU
+'   * Piece de rechange / consommable : HARD ET Rang 4-1
+'   * Nb operateurs, Temps estime : Description contient une action
+'     (doivent etre vides si description sans action)
 Private Sub PeuplerTachesATM(lo As ListObject)
     ' ColonneBdD = vrais noms BdD (cf. Champs_BDD.xlsx, colonne Taches_ATM).
 
@@ -384,27 +388,42 @@ Private Sub PeuplerTachesATM(lo As ListObject)
 
     Call AjouterChamp(lo, "TachesATM", "Description", _
                       "Description_TACHEATM", 50, _
-                      "Texte", "", "Conditionnel", "Rang 3.* ou 4.*", "Saisie", "", 2, _
-                      "Torque Tighten ==> critere N.m attendu", _
-                      "Obligatoire pour rang 3.* et 4.*. Si contient 'Torque Tighten' ==> critere N.m attendu.")
+                      "Texte", "", "Oui", "", "Saisie", "", 2, "", _
+                      "Toujours obligatoire. Pilote les regles Criteres dimensionnels, Nb operateurs et Temps estime.")
 
-    Call AjouterChamp(lo, "TachesATM", "Critere Nm", _
+    Call AjouterChamp(lo, "TachesATM", "Criteres dimensionnels", _
                       "CriteresDimensionnels_TACHEATM", 60, _
-                      "Nombre", "", "Conditionnel", "Description contient 'Torque Tighten'", "Saisie", "", 1, "", _
-                      "Couple de serrage en N.m, attendu si Description contient 'Torque Tighten'. (Champ BdD 'CritèresDimensionnels' a confirmer.)")
+                      "Texte", "", "Conditionnel", "Description evoque un serrage au couple ou de la visserie", "Saisie", "", 1, _
+                      "Couple ==> N.m attendu ; visserie ==> M + chiffre attendu", _
+                      "Doit contenir N.m si Torque Tighten / Serrer au couple ; M + chiffre (ex. M4) si Screw / Visser / Bolts / elements de fixation.")
 
-    ' "Banc test" du brief = en realite les outillages (BTE = Banc Test
-    ' Equipement). Pas de champ BancTest dedie : on utilise les colonnes
-    ' Outillage standard / specifique de la table Taches_ATM.
+    ' Outillage standard : plus de regle d'obligation depuis 2026-12-23.
     Call AjouterChamp(lo, "TachesATM", "Outillage standard", _
                       "OutillageStandard_TACHEATM", 70, _
-                      "Texte", "", "Conditionnel", "Rang 2.1/5.1 et NodeType >= SRU", "Saisie", "", 1, "", _
-                      "Outillage standard utilise (couvre le besoin BTE du brief).")
+                      "Texte", "", "Non", "", "Saisie", "", 1, "", _
+                      "Outillage standard utilise.")
 
     Call AjouterChamp(lo, "TachesATM", "Outillage specifique", _
                       "OutillageSpecifique_TACHEATM", 80, _
-                      "Texte", "", "Conditionnel", "Rang 2.1/5.1 et NodeType >= SRU", "Saisie", "", 1, "", _
-                      "Outillage specifique projet (couvre le besoin BTE du brief).")
+                      "Texte", "", "Conditionnel", "Rang 2-1/5-1 et Node type Produit = SRU", "Saisie", "", 1, "", _
+                      "Outillage specifique projet (BTE).")
+
+    Call AjouterChamp(lo, "TachesATM", "Piece de rechange / consommable", _
+                      "PiecedeRechangeConsommable_TACHEATM", 90, _
+                      "Texte", "", "Conditionnel", "HARD/SOFT = HARD et Rang 4-1", "Saisie", "", 1, "", _
+                      "Piece de rechange ou consommable de la tache de pose.")
+
+    Call AjouterChamp(lo, "TachesATM", "Nb operateurs", _
+                      "NbOperateurs_TACHEATM", 100, _
+                      "Nombre", "", "Conditionnel", "Description contient une action", "Saisie", "", 1, _
+                      "Doit etre vide si description sans action", _
+                      "Vide attendu si Description = To be completed by integrator / A completer par l'integrateur / NA.")
+
+    Call AjouterChamp(lo, "TachesATM", "Temps estime (h)", _
+                      "TempsEstimeHeures_TACHEATM", 110, _
+                      "Nombre", "", "Conditionnel", "Description contient une action", "Saisie", "", 1, _
+                      "Doit etre vide si description sans action", _
+                      "Vide attendu si Description = To be completed by integrator / A completer par l'integrateur / NA.")
 End Sub
 
 ' =========================================================================

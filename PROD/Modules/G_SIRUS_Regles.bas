@@ -63,33 +63,18 @@ Public Function SIRUS_RegleObligatoire(ByVal sTable As String, _
         Exit Function
     End If
 
+    ' ----------------- TachesATM -----------------
+    ' Matrice MeQ TachesATM (refonte 2026-12-23) : cf. EstObligatoire_TachesATM.
+    If sTable = "TachesATM" Then
+        SIRUS_RegleObligatoire = EstObligatoire_TachesATM(sColonneBdD, ligne)
+        Exit Function
+    End If
+
     Select Case sTable & "|" & sColonneBdD
 
         ' ----------------- TachesATM -----------------
-        Case "TachesATM|Description_TACHEATM"
-            ' Description obligatoire pour les taches de rang 3.* (Depose)
-            ' et 4.* (Pose) qui sont les operations elementaires detaillees.
-            Dim rang As String
-            rang = CStr(GetVal(ligne, "Rang_TACHEATM"))
-            SIRUS_RegleObligatoire = (Left$(rang, 2) = "3." Or Left$(rang, 2) = "4.")
-
-        Case "TachesATM|CriteresDimensionnels_TACHEATM"
-            ' Criteres dimensionnels (Critere Nm) obligatoires si la
-            ' description mentionne "Torque Tighten" (couple de serrage).
-            Dim descTorque As String
-            descTorque = CStr(GetVal(ligne, "Description_TACHEATM"))
-            SIRUS_RegleObligatoire = (InStr(1, descTorque, "Torque Tighten", vbTextCompare) > 0)
-
-        Case "TachesATM|OutillageStandard_TACHEATM", "TachesATM|OutillageSpecifique_TACHEATM"
-            ' Outillage standard/specifique obligatoire pour les taches
-            ' de rang 2.1 (Outils prerequis Depose) et 5.1 (Outils
-            ' prerequis Pose) sur les composants >= SRU (LRU exclus :
-            ' demontage complet du LRU, pas d'outillage detaille).
-            Dim rangO As String, ntO As String
-            rangO = CStr(GetVal(ligne, "Rang_TACHEATM"))
-            ntO = UCase$(Trim$(CStr(GetVal(ligne, "Node type Produit (LRU/SRU" & ChrW(8230) & ")_PRODUIT"))))
-            SIRUS_RegleObligatoire = ((rangO = "2.1" Or rangO = "5.1") And _
-                                     (ntO = "SRU" Or ntO = "SRUNR" Or ntO = "ASSEMBLY"))
+        ' Regles deplacees dans EstObligatoire_TachesATM (routage en tete
+        ' de fonction, refonte 2026-12-23).
 
         ' ----------------- InfoATM -----------------
         ' TODO Phase 2.1 : Plan, Reparabilite, Poids, Temps generique
@@ -380,6 +365,181 @@ Private Function EstObligatoire_Produit(ByVal sColonneBdD As String, ByRef ligne
 End Function
 
 ' =========================================================================
+' EstObligatoire_TachesATM
+' =========================================================================
+' Matrice MeQ TachesATM (validee Thomas 2026-12-23). Les 5 champs toujours
+' obligatoires (DTR, Langue, Rang, HARD/SOFT, Description) sont en
+' Obligatoire = "Oui" dans le config et ne passent pas ici.
+'
+' Entrees : sColonneBdD = champ evalue, ligne = Dictionary {ColonneBdD -> valeur}
+'           de la tache (+ Node type Produit injecte par l'appelant).
+' Sortie  : True si le champ est obligatoire pour cette tache.
+'
+'   - CriteresDimensionnels : si la Description evoque un serrage au couple
+'     ou de la visserie (le contenu attendu est controle par
+'     SIRUS_RegleConformite).
+'   - OutillageSpecifique : Rang 2-1 ou 5-1 ET Node type Produit = SRU.
+'   - PiecedeRechangeConsommable : HARD/SOFT = HARD ET Rang 4-1.
+'   - NbOperateurs, TempsEstimeHeures : si la Description contient une action
+'     (non vide et differente des mentions "a completer par l'integrateur" / NA).
+Private Function EstObligatoire_TachesATM(ByVal sColonneBdD As String, ByRef ligne As Object) As Boolean
+    Dim desc As String
+    Dim rang As String
+    Dim nodeType As String
+
+    desc = CStr(GetVal(ligne, "Description_TACHEATM"))
+    rang = RangNormalise_TachesATM(ligne)
+
+    Select Case sColonneBdD
+        Case "CriteresDimensionnels_TACHEATM"
+            EstObligatoire_TachesATM = (DescriptionEvoqueCouple(desc) Or DescriptionEvoqueVisserie(desc))
+
+        Case "OutillageSpecifique_TACHEATM"
+            nodeType = UCase$(Trim$(CStr(GetVal(ligne, "Node type Produit (LRU/SRU" & ChrW(&H2026) & ")_PRODUIT"))))
+            EstObligatoire_TachesATM = ((rang = "2-1" Or rang = "5-1") And nodeType = "SRU")
+
+        Case "PiecedeRechangeConsommable_TACHEATM"
+            EstObligatoire_TachesATM = (UCase$(Trim$(CStr(GetVal(ligne, "HARD/SOFT")))) = "HARD" And rang = "4-1")
+
+        Case "NbOperateurs_TACHEATM", "TempsEstimeHeures_TACHEATM"
+            EstObligatoire_TachesATM = DescriptionContientAction(desc)
+
+        Case Else
+            EstObligatoire_TachesATM = False
+    End Select
+End Function
+
+' =========================================================================
+' SIRUS_RegleConformite
+' =========================================================================
+' Controle le CONTENU d'un champ (au-dela de rempli / vide).
+' Entrees : sTable, sColonneBdD, ligne = Dictionary {ColonneBdD -> valeur}.
+' Sortie  : "" si conforme, sinon le libelle de la non-conformite.
+'
+' Utilise par SIRUS_MeQLigne (un champ non conforme ne compte pas comme
+' rempli ; un champ non obligatoire mais non conforme compte comme un
+' critere manque) et par l'analyse de feuille SIRUS (alerte).
+'
+' Regles TachesATM (validees Thomas 2026-12-23) :
+'   - CriteresDimensionnels, si renseigne :
+'       * Description evoque un serrage au couple -> doit contenir "N.m"
+'       * Description evoque de la visserie -> doit contenir "M" + chiffre (M4)
+'   - NbOperateurs, TempsEstimeHeures : doivent etre VIDES si la Description
+'     est une mention sans action ("To be completed by integrator",
+'     "A completer par l'integrateur", "NA").
+Public Function SIRUS_RegleConformite(ByVal sTable As String, _
+                                      ByVal sColonneBdD As String, _
+                                      ByRef ligne As Object) As String
+    Dim sVal As String
+    Dim desc As String
+    Dim sMsg As String
+
+    SIRUS_RegleConformite = ""
+    If sTable <> "TachesATM" Then Exit Function
+
+    sVal = Trim$(CStr(GetVal(ligne, sColonneBdD)))
+    If LenB(sVal) = 0 Then Exit Function   ' vide : traite par la regle d'obligation
+
+    desc = CStr(GetVal(ligne, "Description_TACHEATM"))
+
+    Select Case sColonneBdD
+        Case "CriteresDimensionnels_TACHEATM"
+            If DescriptionEvoqueCouple(desc) Then
+                If InStr(1, sVal, "N.m", vbTextCompare) = 0 Then sMsg = "couple attendu en N.m"
+            End If
+            If DescriptionEvoqueVisserie(desc) Then
+                If Not ContientDiametreVis(sVal) Then
+                    If LenB(sMsg) > 0 Then sMsg = sMsg & " + "
+                    sMsg = sMsg & "diametre de vis attendu (ex. M4)"
+                End If
+            End If
+
+        Case "NbOperateurs_TACHEATM", "TempsEstimeHeures_TACHEATM"
+            If DescriptionEstSansAction(desc) Then sMsg = "doit etre vide (description sans action)"
+    End Select
+
+    SIRUS_RegleConformite = sMsg
+End Function
+
+' Rang de la tache normalise au format BdD "2-1" (tolere une saisie "2.1").
+Private Function RangNormalise_TachesATM(ByRef ligne As Object) As String
+    RangNormalise_TachesATM = Replace(Trim$(CStr(GetVal(ligne, "Rang_TACHEATM"))), ".", "-")
+End Function
+
+' Retire les accents sur e et normalise l'apostrophe typographique, pour
+' comparer des libelles FR saisis avec ou sans accent.
+Private Function SansAccentsE(ByVal s As String) As String
+    s = Replace(s, ChrW(233), "e")    ' e accent aigu
+    s = Replace(s, ChrW(232), "e")    ' e accent grave
+    s = Replace(s, ChrW(201), "E")    ' E accent aigu
+    s = Replace(s, ChrW(8217), "'")   ' apostrophe typographique
+    SansAccentsE = s
+End Function
+
+' True si la Description parle d'un serrage au couple (insensible a la casse).
+Private Function DescriptionEvoqueCouple(ByVal desc As String) As Boolean
+    DescriptionEvoqueCouple = (InStr(1, desc, "Torque Tighten", vbTextCompare) > 0 _
+                            Or InStr(1, desc, "Serrer au couple", vbTextCompare) > 0)
+End Function
+
+' True si la Description parle de visserie (insensible a la casse).
+' "screw" couvre aussi "Unscrew" ; "visser" couvre aussi "Devisser".
+Private Function DescriptionEvoqueVisserie(ByVal desc As String) As Boolean
+    Dim d As String
+    d = SansAccentsE(desc)
+    DescriptionEvoqueVisserie = (InStr(1, d, "screw", vbTextCompare) > 0 _
+                              Or InStr(1, d, "visser", vbTextCompare) > 0 _
+                              Or InStr(1, d, "bolts", vbTextCompare) > 0 _
+                              Or InStr(1, d, "elements de fixation", vbTextCompare) > 0 _
+                              Or InStr(1, d, "fixing elements", vbTextCompare) > 0)
+End Function
+
+' True si la Description est une mention sans action (point final tolere).
+Private Function DescriptionEstSansAction(ByVal desc As String) As Boolean
+    Dim d As String
+    d = UCase$(Trim$(SansAccentsE(desc)))
+    If Right$(d, 1) = "." Then d = Trim$(Left$(d, Len(d) - 1))
+    DescriptionEstSansAction = (d = "TO BE COMPLETED BY INTEGRATOR" _
+                             Or d = "A COMPLETER PAR L'INTEGRATEUR" _
+                             Or d = "NA")
+End Function
+
+' True si la Description decrit une action : non vide et pas une mention sans action.
+Private Function DescriptionContientAction(ByVal desc As String) As Boolean
+    If LenB(Trim$(desc)) = 0 Then
+        DescriptionContientAction = False
+    Else
+        DescriptionContientAction = Not DescriptionEstSansAction(desc)
+    End If
+End Function
+
+' True si s contient un diametre de vis : "M" suivi d'un chiffre (M4, M10x30),
+' le M n'etant pas colle a une lettre, un chiffre ou un point (exclut "N.m").
+Private Function ContientDiametreVis(ByVal s As String) As Boolean
+    Dim i As Long
+    Dim c As Long
+    Dim cPrec As String
+
+    For i = 1 To Len(s) - 1
+        c = AscW(Mid$(s, i, 1))
+        If c = 77 Or c = 109 Then                     ' M ou m
+            If Mid$(s, i + 1, 1) Like "#" Then
+                If i = 1 Then
+                    ContientDiametreVis = True
+                    Exit Function
+                End If
+                cPrec = Mid$(s, i - 1, 1)
+                If Not (cPrec Like "[A-Za-z0-9.]") Then
+                    ContientDiametreVis = True
+                    Exit Function
+                End If
+            End If
+        End If
+    Next i
+    ContientDiametreVis = False
+End Function
+
+' =========================================================================
 ' TESTS
 ' =========================================================================
 
@@ -445,34 +605,72 @@ Private Sub VerifierNbObl_Produit(ByVal sMotifNA As String, ByVal sMotifPrev As 
     Debug.Print "  [" & sStatut & "] " & sLibelle & " : attendu=" & nbAttendu & " obtenu=" & nb
 End Sub
 
-Public Sub Test_Regle_TachesATM_DescriptionRang3()
-    ' Test : Description obligatoire si Rang commence par 3 ou 4
+Public Sub Test_Regle_TachesATM_MatriceMeQ()
+    ' Test : matrice MeQ TachesATM 2026-12-23 (obligations + conformite).
+    ' Chaque ligne affiche [OK] ou [KO] dans la fenetre Execution.
     Dim d As Object
-    Set d = CreateObject("Scripting.Dictionary")
-    d("Rang_TACHEATM") = "3.1"
-    Debug.Print "Rang 3.1 -> Description oblig ? " & _
-        SIRUS_RegleObligatoire("TachesATM", "Description_TACHEATM", d)
-    ' Attendu : True
+    Dim sColNT As String
+    sColNT = "Node type Produit (LRU/SRU" & ChrW(&H2026) & ")_PRODUIT"
 
-    d("Rang_TACHEATM") = "2.1"
-    Debug.Print "Rang 2.1 -> Description oblig ? " & _
-        SIRUS_RegleObligatoire("TachesATM", "Description_TACHEATM", d)
-    ' Attendu : False
+    Debug.Print "=== Test_Regle_TachesATM_MatriceMeQ ==="
+
+    ' --- Criteres dimensionnels ---
+    Set d = CreateObject("Scripting.Dictionary")
+    d("Description_TACHEATM") = "torque tighten the screws"
+    d("CriteresDimensionnels_TACHEATM") = "M8 - 25 N.m"
+    Call VerifTache("Couple + vis : criteres oblig", SIRUS_RegleObligatoire("TachesATM", "CriteresDimensionnels_TACHEATM", d), True)
+    Call VerifTache("Couple + vis : 'M8 - 25 N.m' conforme", SIRUS_RegleConformite("TachesATM", "CriteresDimensionnels_TACHEATM", d) = "", True)
+    d("CriteresDimensionnels_TACHEATM") = "25 N.m"
+    Call VerifTache("Couple + vis : '25 N.m' sans M -> non conforme", SIRUS_RegleConformite("TachesATM", "CriteresDimensionnels_TACHEATM", d) <> "", True)
+    d("Description_TACHEATM") = "Serrer au couple"
+    d("CriteresDimensionnels_TACHEATM") = "25"
+    Call VerifTache("Serrer au couple : '25' sans N.m -> non conforme", SIRUS_RegleConformite("TachesATM", "CriteresDimensionnels_TACHEATM", d) <> "", True)
+    d("Description_TACHEATM") = "D" & ChrW(233) & "visser les 4 vis"
+    d("CriteresDimensionnels_TACHEATM") = "M4"
+    Call VerifTache("Devisser : criteres oblig", SIRUS_RegleObligatoire("TachesATM", "CriteresDimensionnels_TACHEATM", d), True)
+    Call VerifTache("Devisser : 'M4' conforme", SIRUS_RegleConformite("TachesATM", "CriteresDimensionnels_TACHEATM", d) = "", True)
+    d("Description_TACHEATM") = "Remove the bracket"
+    Call VerifTache("Sans couple ni vis : criteres non oblig", SIRUS_RegleObligatoire("TachesATM", "CriteresDimensionnels_TACHEATM", d), False)
+
+    ' --- Outillage specifique ---
+    Set d = CreateObject("Scripting.Dictionary")
+    d("Rang_TACHEATM") = "2-1"
+    d(sColNT) = "SRU"
+    Call VerifTache("Rang 2-1 + SRU : outillage spec oblig", SIRUS_RegleObligatoire("TachesATM", "OutillageSpecifique_TACHEATM", d), True)
+    d(sColNT) = "LRU"
+    Call VerifTache("Rang 2-1 + LRU : outillage spec non oblig", SIRUS_RegleObligatoire("TachesATM", "OutillageSpecifique_TACHEATM", d), False)
+    d(sColNT) = "SRU"
+    d("Rang_TACHEATM") = "3-1"
+    Call VerifTache("Rang 3-1 + SRU : outillage spec non oblig", SIRUS_RegleObligatoire("TachesATM", "OutillageSpecifique_TACHEATM", d), False)
+
+    ' --- Piece de rechange / consommable ---
+    Set d = CreateObject("Scripting.Dictionary")
+    d("HARD/SOFT") = "HARD"
+    d("Rang_TACHEATM") = "4-1"
+    Call VerifTache("HARD + rang 4-1 : piece de rechange oblig", SIRUS_RegleObligatoire("TachesATM", "PiecedeRechangeConsommable_TACHEATM", d), True)
+    d("HARD/SOFT") = "SOFT"
+    Call VerifTache("SOFT + rang 4-1 : piece de rechange non oblig", SIRUS_RegleObligatoire("TachesATM", "PiecedeRechangeConsommable_TACHEATM", d), False)
+
+    ' --- Nb operateurs / Temps estime ---
+    Set d = CreateObject("Scripting.Dictionary")
+    d("Description_TACHEATM") = "Remove the bracket"
+    Call VerifTache("Action : nb operateurs oblig", SIRUS_RegleObligatoire("TachesATM", "NbOperateurs_TACHEATM", d), True)
+    Call VerifTache("Action : temps estime oblig", SIRUS_RegleObligatoire("TachesATM", "TempsEstimeHeures_TACHEATM", d), True)
+    d("Description_TACHEATM") = "A compl" & ChrW(233) & "ter par l'int" & ChrW(233) & "grateur"
+    d("NbOperateurs_TACHEATM") = "1"
+    Call VerifTache("Mention integrateur : nb operateurs non oblig", SIRUS_RegleObligatoire("TachesATM", "NbOperateurs_TACHEATM", d), False)
+    Call VerifTache("Mention integrateur : nb operateurs rempli -> non conforme", SIRUS_RegleConformite("TachesATM", "NbOperateurs_TACHEATM", d) <> "", True)
+    d("NbOperateurs_TACHEATM") = ""
+    Call VerifTache("Mention integrateur : nb operateurs vide -> conforme", SIRUS_RegleConformite("TachesATM", "NbOperateurs_TACHEATM", d) = "", True)
+    d("Description_TACHEATM") = "NA"
+    d("TempsEstimeHeures_TACHEATM") = "0.5"
+    Call VerifTache("Description NA : temps rempli -> non conforme", SIRUS_RegleConformite("TachesATM", "TempsEstimeHeures_TACHEATM", d) <> "", True)
 End Sub
 
-Public Sub Test_Regle_TachesATM_TorqueTighten()
-    ' Test : Criteres Nm obligatoire si Description contient "Torque Tighten"
-    Dim d As Object
-    Set d = CreateObject("Scripting.Dictionary")
-    d("Description_TACHEATM") = "Torque Tighten the M8 screws to 25 Nm"
-    Debug.Print "Torque Tighten -> Criteres Nm oblig ? " & _
-        SIRUS_RegleObligatoire("TachesATM", "CriteresDimensionnels_TACHEATM", d)
-    ' Attendu : True
-
-    d("Description_TACHEATM") = "Remove the bracket"
-    Debug.Print "Pas de Torque -> Criteres Nm oblig ? " & _
-        SIRUS_RegleObligatoire("TachesATM", "CriteresDimensionnels_TACHEATM", d)
-    ' Attendu : False
+Private Sub VerifTache(ByVal sLibelle As String, ByVal bObtenu As Boolean, ByVal bAttendu As Boolean)
+    Dim sStatut As String
+    If bObtenu = bAttendu Then sStatut = "OK" Else sStatut = "KO"
+    Debug.Print "  [" & sStatut & "] " & sLibelle & " : attendu=" & bAttendu & " obtenu=" & bObtenu
 End Sub
 
 Public Sub Test_Regle_Alerte_MTBFInferieur()
@@ -493,8 +691,7 @@ End Sub
 
 Public Sub Test_Regle_Toutes()
     Call Test_Regle_Produit_MatriceMeQ
-    Call Test_Regle_TachesATM_DescriptionRang3
-    Call Test_Regle_TachesATM_TorqueTighten
+    Call Test_Regle_TachesATM_MatriceMeQ
     Call Test_Regle_Alerte_MTBFInferieur
 End Sub
 

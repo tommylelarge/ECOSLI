@@ -627,12 +627,21 @@ Private Sub EvaluerChampLigne(ByVal def As SIRUS_Champ_Config, _
         sirusAlertes.Add Array(sCle, def.Champ, sAlerte, nLigne, colChamp)
     End If
 
+    ' Cas 2 bis : Conformite du contenu (depuis 2026-12-23)
+    Dim sNonConf As String
+    sNonConf = SIRUS_RegleConformite(sTable, def.ColonneBdD, ligneDict)
+    If LenB(sNonConf) > 0 Then
+        nAlertes = nAlertes + 1
+        sStatutLigne = AjouterAlerte(sStatutLigne, def.Champ & ": " & sNonConf)
+        sirusAlertes.Add Array(sCle, def.Champ, sNonConf, nLigne, colChamp)
+    End If
+
     ' Cas 3 : Cumul poids MeQ
     '    Denominateur = somme PoidsMeQ des champs obligatoires (oui + cond.).
     '    Numerateur = somme PoidsMeQ des champs obligatoires effectivement remplis.
     If (bObligConfig Or bObligRegle) And def.PoidsMeQ > 0 Then
         poidsDen = poidsDen + def.PoidsMeQ
-        If bRempli Then poidsNum = poidsNum + def.PoidsMeQ
+        If bRempli And LenB(sNonConf) = 0 Then poidsNum = poidsNum + def.PoidsMeQ
     End If
 End Sub
 
@@ -765,6 +774,11 @@ End Function
 '           les regles conditionnelles ex. matrice Produit v0.2 : 3/14..19)
 '   nbRempli = nombre de ces obligatoires effectivement remplis
 '
+' Conformite (depuis 2026-12-23) : SIRUS_RegleConformite controle le contenu.
+'   - obligatoire rempli mais non conforme -> compte comme non rempli
+'   - non obligatoire mais non conforme (ex. champ qui doit rester vide)
+'     -> +1 au denominateur, 0 au numerateur
+'
 ' Comptage 1-champ = 1-unite (PoidsMeQ ignore : la ponderation n'est pas
 ' active pour l'instant, decision Thomas Q5 2026-07-07).
 '
@@ -803,6 +817,7 @@ Public Function SIRUS_MeQLigne(ByRef ligneDict As Object, ByVal sTable As String
     Dim nbObl As Long, nbRempli As Long
     Dim bOblig As Boolean
     Dim sVal As String
+    Dim sNonConf As String
 
     For Each def In configCol
         If LenB(def.ColonneBdD) = 0 Then GoTo NextDef
@@ -815,17 +830,26 @@ Public Function SIRUS_MeQLigne(ByRef ligneDict As Object, ByVal sTable As String
             Case "Conditionnel": bOblig = SIRUS_RegleObligatoire(sTable, def.ColonneBdD, ligneDict)
         End Select
 
-        If Not bOblig Then GoTo NextDef
-
-        nbObl = nbObl + 1
-
         sVal = ""
         If ligneDict.Exists(def.ColonneBdD) Then
             sVal = CStr(ligneDict(def.ColonneBdD))
         End If
-        If LenB(Trim$(sVal)) > 0 Then
-            nbRempli = nbRempli + 1
-        Else
+
+        ' Conformite du contenu (ex. TachesATM : critere en N.m, champ qui
+        ' doit rester vide). "" = conforme.
+        sNonConf = SIRUS_RegleConformite(sTable, def.ColonneBdD, ligneDict)
+
+        If bOblig Then
+            ' Obligatoire : compte comme rempli seulement si non vide ET conforme.
+            nbObl = nbObl + 1
+            If LenB(Trim$(sVal)) > 0 And LenB(sNonConf) = 0 Then
+                nbRempli = nbRempli + 1
+            Else
+                manquants.Add def
+            End If
+        ElseIf LenB(sNonConf) > 0 Then
+            ' Non obligatoire mais non conforme : compte comme un critere manque.
+            nbObl = nbObl + 1
             manquants.Add def
         End If
 NextDef:
