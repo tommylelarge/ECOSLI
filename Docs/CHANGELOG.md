@@ -8,9 +8,9 @@ Format : `[Date] — Auteur — Périmètre`, puis liste des changements par mod
 
 ## 2026-12-23 (suite) — SIRUS : revue des critères MeQ de la ListView Generation, table par table
 
-Session focus : Thomas revoit les pourcentages affichés dans la `ListView_Generation` à l'ouverture d'ECOSLI. Revue table par table dans l'ordre des colonnes : ATM-Info (confirmée sans changement), ATM-Tâche (refonte ci-dessous, validée en VBE par Thomas : 18 tests OK, 0 colonne absente), EMMST (refonte ci-dessous), puis Produit (à venir).
+Session focus : Thomas revoit les pourcentages affichés dans la `ListView_Generation` à l'ouverture d'ECOSLI. Revue table par table dans l'ordre des colonnes : ATM-Info (confirmée sans changement), ATM-Tâche (refonte ci-dessous, validée en VBE par Thomas : 18 tests OK, 0 colonne absente), EMMST (refonte ci-dessous, validée en VBE), Produit (refonte ci-dessous).
 
-Commits : `d7cab3f`, `b94da35`.
+Commits : `d7cab3f`, `b94da35`, `b6b5b8e`.
 
 **Point de rollback** : `8ba2eab` (dernier commit avant la revue MeQ).
 
@@ -98,6 +98,50 @@ Doc : `Docs/SIRUS_REGLES.md` complété (section Table EMMST).
 3. Lancer `Test_DiagnostiquerEcartsConfig_Toutes` : EMMST doit remonter 0 colonne absente (valide `MotifNAPeremptible_EMMST` et `PrecautionTransport_EMMST`).
 4. Ouvrir ECOSLI (Ctrl+W) : le config se reconstruit (v8). Contrôler la colonne EMMST sur 2 ou 3 DTR, dont un avec `MotifNAPeremptible` = `NA` et un avec une précaution cochée sans commentaire.
 5. Non-régression : colonnes ATM-Info, ATM-Tâche et Produit inchangées.
+
+### Commit `b6b5b8e` — Matrice MeQ Produit v0.3 (18 champs, Motif NA à 5 valeurs, prix lus dans Produit$)
+
+Demande de Thomas : 18 colonnes suivies au lieu de 19, le Motif NA passe de 2 valeurs (OK / NA) à 5 et pilote seul le MTBF intrinsèque et les deux DVL.
+
+`G_SIRUS_Regles.bas` :
+- **`EstObligatoire_Produit`** réécrite :
+  - 12 champs toujours obligatoires : DTR, Désignation, Node Type, Fournisseur, Référence fournisseur, Motif NA, Drawing Number, Référence MUL maintenance, 4 champs Spare.
+  - 3 champs Repair : obligatoires sauf si le Node Type contient `NR`.
+  - MTBF intrinsèque : obligatoire sauf Motif NA = `NA`.
+  - DVL HARD : obligatoire pour `OK FULL` et `MTBF + DVL HARD`. DVL SOFT : pour `OK FULL` et `MTBF + DVL SOFT`.
+  - Motif NA vide ou inconnu : MTBF et les deux DVL exigés (décision Thomas).
+- Nouveau helper `MotifNA_Normalise` (majuscules, sans espaces).
+- `Motif_NonApplicabilitePreventif_PRODUIT` sort du calcul.
+- Changement de comportement : `NA` ne libère plus que le MTBF et les DVL (en v0.2 il libérait tout sauf DTR, Désignation et Node Type).
+- `Test_Regle_Produit_MatriceMeQ` réécrit : 9 cas de comptage sur 18 champs + 5 vérifications ciblées.
+
+`G_SIRUS_Config.bas` (`PeuplerProduit`) :
+- Fournisseur, Référence fournisseur, Motif NA, Drawing Number, Référence MUL maintenance et les 4 champs Spare : `Conditionnel` → `Oui`.
+- Motif NA Préventif : `Conditionnel` → `Non`.
+- Lead Time Repair : `ColonneBdD` renommée `Lead time REPAIR (jours) manuel_PRODUIT` → `Lead time REPAIR catalogue (jours) a date_PRODUIT` (nom donné par Thomas).
+- `SIRUS_CONFIG_VERSION` : `2026-12-23-v8` → `2026-12-23-v9`.
+
+`G_SIRUS_Listes.bas` :
+- Liste `MotifNA` : `NA / NA MECA / NA KIT` → `OK FULL / MTBF + DVL HARD / MTBF + DVL SOFT / MTBF / NA`.
+
+`G_SIRUS_PBS.bas` (`ChargerRowsTableBdD_Optim`) :
+- Le SELECT inclut les champs `Source = "SnapShotPrix"` en plus des champs `Saisie` : les 7 champs prix sont renvoyés par formule dans la feuille Produit (confirmé par Thomas). Auparavant ils étaient comptés obligatoires sans être chargés, donc toujours vus vides.
+- Noms de plus de 64 caractères : SELECT sur le nom tronqué (`TronquerColonneBdD`), puis valeur reposée dans la ligne sous le nom complet du config. Nécessaire pour `Dates de validite des prix REPAIR connus sur Projet (ASL)_PRODUIT` (65 caractères). Bénéficie à toutes les tables.
+
+Points à valider par Thomas :
+- Les anciennes valeurs `NA MECA` et `NA KIT` ne sont plus reconnues : un produit qui les porte se voit exiger MTBF et les deux DVL.
+- Une formule prix qui renvoie `0` compte comme remplie.
+- Si l'une des 7 colonnes prix n'existe pas sous ce nom exact dans `Produit$`, le SELECT ciblé échoue et bascule sur `SELECT *` (comportement existant) : la colonne manquante est alors vue vide.
+
+Doc : `Docs/SIRUS_REGLES.md` (section Table Produit réécrite).
+
+### À tester en VBE (Produit)
+
+1. Pull du commit `b6b5b8e`. Ré-importer `G_SIRUS_Regles.bas`, `G_SIRUS_Config.bas`, `G_SIRUS_Listes.bas`, `G_SIRUS_PBS.bas`. Débogage → Compiler.
+2. Lancer `Test_Regle_Produit_MatriceMeQ` : les 14 lignes doivent afficher `[OK]`.
+3. Lancer `Test_DiagnostiquerEcartsConfig_Toutes` : Produit doit remonter 0 colonne absente (valide le nouveau nom du Lead Time Repair et les colonnes prix).
+4. Ouvrir ECOSLI (Ctrl+W) : le config se reconstruit (v9). Vérifier qu'un produit complet atteint bien 100 %, et contrôler 2 ou 3 DTR : un `NA`, un `MTBF + DVL HARD`, un LRUNR.
+5. Non-régression : colonnes ATM-Info, ATM-Tâche et EMMST inchangées.
 
 ---
 

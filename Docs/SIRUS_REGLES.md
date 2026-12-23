@@ -188,82 +188,81 @@ Implémentation : `G_SIRUS_PBS.ChargerRowsTableBdD_Optim` + `CalculerMeQDTR_Opti
 
 ## Table Produit
 
-Couvre les opérations Création et Modification d'une entrée de la table BdD `Produit$`. Refonte 2026-07-07 (brief SIRUS v0.2).
+Couvre les opérations Création et Modification d'une entrée de la table BdD `Produit$`. Matrice MeQ **v0.3 validée par Thomas le 2026-12-23** (remplace la v0.2 du 2026-07-07).
 
-### Périmètre — 19 champs MeQ + 6 champs libres
+### Périmètre — 18 champs MeQ + 6 champs libres
 
-**19 champs comptés dans le MeQ** :
-
-| Bloc | Champ | ColonneBdD | Source |
+| Bloc | Champ | ColonneBdD | Règle |
 |---|---|---|---|
-| Base (toujours obligatoire) | DTR | `DTR` | Saisie |
-| Base | Designation | `Designation_PRODUIT` | Saisie |
-| Base | Node Type | `Node type Produit (LRU/SRU…)_PRODUIT` (⚠️ U+2026) | Saisie |
-| Mid (obligatoire si MotifNA ≠ NA) | Fournisseur | `Fournisseur_PRODUIT` | Saisie |
-| Mid | Reference fournisseur | `Reference fournisseur_PRODUIT` | Saisie |
-| Mid | Motif NA | `MotifNonApplicabilite_PRODUIT` | Saisie |
-| Mid | Motif NA Preventif | `Motif_NonApplicabilitePreventif_PRODUIT` (⚠️ underscore) | Saisie |
-| Mid | Drawing Number | `Drawing number` | Saisie |
-| Mid | MTBF intrinseque | `MTBF intrinseque Produit (h) issu de la datasheet _PRODUIT` | Saisie |
-| Mid | Reference MUL maintenance | `Reference MUL maintenance_PRODUIT` | Saisie |
-| Conditionnel Preventif | DVL HARDWARE | `Duree de vie generique Produit HARDWARE (annee)_PRODUIT` | Saisie |
-| Conditionnel Preventif | DVL SOFTWARE | `Duree de vie generique Produit (annee) SOFTWARE _PRODUIT` | Saisie |
-| Virtuel Spare (SnapShotPrix) | Prix Spare a date | `Prix SPARE catalogue a date_PRODUIT` | SnapShotPrix |
-| Virtuel Spare | Dates validite Spare | `Dates de validite des prix SPARE connus sur Projet (ASL)_PRODUIT` | SnapShotPrix |
-| Virtuel Spare | MoQ Spare | `MoQ spare catalogue_PRODUIT` | SnapShotPrix |
-| Virtuel Spare | Lead time Spare | `Lead time SPARE catalogue (jours) a date_PRODUIT` | SnapShotPrix |
-| Virtuel Repair (conditionnel non-NR) | Prix Repair a date | `Prix REPAIR catalogue a date_PRODUIT` | SnapShotPrix |
-| Virtuel Repair | Dates validite Repair | `Dates de validite des prix REPAIR connus sur Projet (ASL)_PRODUIT` | SnapShotPrix |
-| Virtuel Repair | Lead time Repair | `Lead time REPAIR (jours) manuel_PRODUIT` | SnapShotPrix |
+| Toujours obligatoire | DTR | `DTR` | Toujours |
+| Toujours obligatoire | Designation | `Designation_PRODUIT` | Toujours |
+| Toujours obligatoire | Node Type | `Node type Produit (LRU/SRU…)_PRODUIT` (⚠️ U+2026) | Toujours |
+| Toujours obligatoire | Fournisseur | `Fournisseur_PRODUIT` | Toujours |
+| Toujours obligatoire | Reference fournisseur | `Reference fournisseur_PRODUIT` | Toujours |
+| Toujours obligatoire | Motif NA | `MotifNonApplicabilite_PRODUIT` | Toujours |
+| Toujours obligatoire | Drawing Number | `Drawing number` | Toujours |
+| Toujours obligatoire | Reference MUL maintenance | `Reference MUL maintenance_PRODUIT` | Toujours |
+| Spare | Prix Spare a date | `Prix SPARE catalogue a date_PRODUIT` | Toujours |
+| Spare | Dates validite Spare | `Dates de validite des prix SPARE connus sur Projet (ASL)_PRODUIT` | Toujours |
+| Spare | MoQ Spare | `MoQ spare catalogue_PRODUIT` | Toujours |
+| Spare | Lead time Spare | `Lead time SPARE catalogue (jours) a date_PRODUIT` | Toujours |
+| Repair | Prix Repair a date | `Prix REPAIR catalogue a date_PRODUIT` | Sauf si Node Type contient `NR` |
+| Repair | Dates validite Repair | `Dates de validite des prix REPAIR connus sur Projet (ASL)_PRODUIT` (⚠️ 65 caractères) | Sauf si Node Type contient `NR` |
+| Repair | Lead time Repair | `Lead time REPAIR catalogue (jours) a date_PRODUIT` | Sauf si Node Type contient `NR` |
+| Piloté par Motif NA | MTBF intrinseque | `MTBF intrinseque Produit (h) issu de la datasheet _PRODUIT` | Selon Motif NA |
+| Piloté par Motif NA | DVL HARDWARE | `Duree de vie generique Produit HARDWARE (annee)_PRODUIT` | Selon Motif NA |
+| Piloté par Motif NA | DVL SOFTWARE | `Duree de vie generique Produit (annee) SOFTWARE _PRODUIT` | Selon Motif NA |
 
-**6 champs hors MeQ** (info libre, `Obligatoire = Non`) : `Famille generique_PRODUIT`, `Ref RAM Report_PRODUIT`, `References datasheet_PRODUIT`, `Reference MUL installation_PRODUIT`, `Reference MUL software_PRODUIT`, `Reference MUL HW Interface_PRODUIT`.
+**6 champs hors MeQ** (`Obligatoire = Non`) : `Famille generique_PRODUIT`, `Reference RAM report produit dans AEC_PRODUIT`, `References datasheet_PRODUIT`, `Reference MUL installation_PRODUIT`, `Reference MUL software_PRODUIT`, et `Motif_NonApplicabilitePreventif_PRODUIT` (sorti du calcul le 2026-12-23).
 
-### Règles d'obligation — matrice factorisée
+### Règles d'obligation
 
-Logique dans `G_SIRUS_Regles.EstObligatoire_Produit(colonneBdD, ligne)`, appelée depuis `SIRUS_RegleObligatoire("Produit", ...)` via early return.
+Logique dans `G_SIRUS_Regles.EstObligatoire_Produit(colonneBdD, ligne)`.
 
-Étages de décision (les 3 champs pilotes sont `MotifNonApplicabilite_PRODUIT`, `Motif_NonApplicabilitePreventif_PRODUIT`, `Node type Produit (LRU/SRU…)_PRODUIT`) :
+**Motif NA** (`MotifNonApplicabilite_PRODUIT`) — 5 valeurs, comparées en majuscules et sans espaces :
 
-1. **Base 3** (`DTR`, `Designation_PRODUIT`, `Node type…_PRODUIT`) → **True** (toujours).
-2. Si `MotifNA = "NA"` → **False** pour tous les autres (rien d'autre n'est obligatoire).
-3. `Duree de vie HARDWARE` → **True** ssi `MotifPreventif ∈ {HARD, BOTH}`.
-4. `Duree de vie SOFTWARE` → **True** ssi `MotifPreventif ∈ {SOFT, BOTH}`.
-5. 3 champs REPAIR → **False** si `NodeType ∈ {LRUNR, SRUNR}` (règle non-réparable transverse), **True** sinon.
-6. Les 11 champs "mid" restants (Fournisseur, Ref frs, MotifNA, MotifNAPrev, Drawing, MTBF, Ref MUL maint, 4 champs SPARE) → **True**.
-7. Champs hors 19 (Famille Gen, Ref RAM Report, etc.) → **False**.
+| Motif NA | MTBF intrinsèque | DVL HARD | DVL SOFT |
+|---|:---:|:---:|:---:|
+| `OK FULL` | Obligatoire | Obligatoire | Obligatoire |
+| `MTBF + DVL HARD` | Obligatoire | Obligatoire | — |
+| `MTBF + DVL SOFT` | Obligatoire | — | Obligatoire |
+| `MTBF` | Obligatoire | — | — |
+| `NA` | — | — | — |
+| vide ou autre valeur | Obligatoire | Obligatoire | Obligatoire |
+
+Contrairement à la v0.2, `NA` ne libère plus que ces trois champs : fournisseur, drawing, prix, etc. restent obligatoires.
+
+**Repair** : les 3 champs Repair ne sont pas obligatoires si le Node Type contient `NR` (`LRUNR`, `SRUNR` : produit non réparable).
 
 ### Matrice de vérification (9 cas)
 
-| MotifNA | MotifPrev | NodeType | Nb Obligatoires | Détail |
-|---|---|---|:---:|---|
-| NA | * | * | **3** | Base seule |
-| OK | HARD | non-NR | **18** | 19 − DVL SW |
-| OK | HARD | LRUNR/SRUNR | **15** | 18 − 3 REPAIR |
-| OK | SOFT | non-NR | **18** | 19 − DVL HW |
-| OK | SOFT | LRUNR/SRUNR | **15** | 18 − 3 REPAIR |
-| OK | BOTH | non-NR | **19** | Complet |
-| OK | BOTH | LRUNR/SRUNR | **16** | 19 − 3 REPAIR |
-| OK | NA | non-NR | **17** | 19 − DVL HW − DVL SW |
-| OK | NA | LRUNR/SRUNR | **14** | 17 − 3 REPAIR |
+| Motif NA | Node Type | Nb obligatoires | Détail |
+|---|---|:---:|---|
+| OK FULL | réparable | **18** | Complet |
+| OK FULL | SRUNR | **15** | 18 − 3 Repair |
+| MTBF + DVL HARD | réparable | **17** | 18 − DVL SOFT |
+| MTBF + DVL SOFT | réparable | **17** | 18 − DVL HARD |
+| MTBF | réparable | **16** | 18 − 2 DVL |
+| MTBF | LRUNR | **13** | 16 − 3 Repair |
+| NA | réparable | **15** | 18 − MTBF − 2 DVL |
+| NA | LRUNR | **12** | 15 − 3 Repair |
+| vide | réparable | **18** | Traité comme OK FULL |
 
-Tests unitaires : `Test_Regle_Produit_MatriceMeQ` dans `G_SIRUS_Regles.bas`.
+Tests unitaires : `Test_Regle_Produit_MatriceMeQ` dans `G_SIRUS_Regles.bas` (9 cas + 5 vérifications ciblées).
 
-### Champs virtuels (source `Produit_SnapShotPrix`)
+### Champs prix (source `Produit_SnapShotPrix`)
 
-Les 7 champs prix/leadtime/MoQ/dates ne sont plus stockés dans `Produit$` mais dans `Produit_HistoPrix` (feuille `Produit_SnapShotPrix`). Ils gardent leur `ColonneBdD` "logique" dans le config Produit avec `Source = "SnapShotPrix"` → skippés du SELECT `Produit$` (évite ACE errors), comptés dans le MeQ. Injection dans le row Produit par `G_SIRUS_PBS.EnrichirProduitAvecSnapShot`.
+Les 7 champs prix / lead time / MoQ / dates sont stockés dans la feuille `Produit_SnapShotPrix`, et **renvoyés par formule dans les colonnes de la feuille Produit** (dernier prix à date). Ils gardent `Source = "SnapShotPrix"` dans le config.
 
-**Règle de rétention par (DTR, Type)** :
-- Filtre : `Prix` numérique non nul **OU** `OnRequestPrix` non vide.
-- Sélection : ligne avec `MAX Date Source` parmi les candidats.
-- Écriture :
-  - `Prix` virtuel uniquement si `Prix` numérique non nul (OnRequest seul → Prix reste absent, MeQ perd 1 point).
-  - `Ref Catalogue`, `MoQ`, `LeadTime` toujours copiés (nul → non compté par MeQ).
+Depuis le 2026-12-23, `G_SIRUS_PBS.ChargerRowsTableBdD_Optim` les lit directement dans `Produit$` (SELECT des champs `Saisie` **et** `SnapShotPrix`). Auparavant ils étaient comptés obligatoires sans être chargés, donc toujours vus vides : aucun produit hors Motif NA = `NA` ne pouvait atteindre 100 %.
 
-**Colonnes attendues** : `DTR`, `Type` (Spare/Repair), `Prix`, `LeadTime`, `OnRequestPrix`, `OnRequestLT`, `MoQ`, `Ref Catalogue`, `Date Source`.
+**Noms de plus de 64 caractères** : ACE tronque les noms de colonnes à 64 caractères. `ChargerRowsTableBdD_Optim` fait le SELECT sur le nom tronqué (`TronquerColonneBdD`) puis repose la valeur dans la ligne sous le nom complet du config, que lisent les règles. Concerne `Dates de validite des prix REPAIR connus sur Projet (ASL)_PRODUIT` (65 caractères).
 
-**Contrainte technique** : la colonne `DTR` de `Produit_SnapShotPrix` est mixed-type (numérique + alphanumérique). ACE OLE DB scanne les 8 premières lignes → si numériques, il type Numeric → les DTR alphanumériques reviennent NULL même avec `IMEX=1`. Workaround : `TypeGuessRows=0` dans les Extended Properties de la connection dédiée (`ChargerSnapShotPrixDernierParDTR`) → scan complet + IMEX=1 → colonnes mixed-type en TEXT. Coût : quelques secondes au 1er accès → cache session `m_dictSnapShotPrixCache`, reset via `SIRUS_ResetCacheSnapShotPrix`.
+**Limite** : une formule qui renvoie `0` compte comme remplie ; seule une cellule vide compte comme manquante.
 
 ### Colonne calculée `Motif_NonApplicabilitePreventif_PRODUIT`
+
+> Depuis le 2026-12-23 cette colonne n'entre plus dans le calcul MeQ (le Motif NA pilote directement les DVL). Elle reste disponible dans le config en saisie libre.
 
 Formule Excel dans `Produit$` (dépend de `Info_ATM[HARD/SOFT]`) :
 
