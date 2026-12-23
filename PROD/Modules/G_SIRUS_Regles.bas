@@ -70,6 +70,13 @@ Public Function SIRUS_RegleObligatoire(ByVal sTable As String, _
         Exit Function
     End If
 
+    ' ----------------- EMMST -----------------
+    ' Matrice MeQ EMMST (2026-12-23) : cf. EstObligatoire_EMMST.
+    If sTable = "EMMST" Then
+        SIRUS_RegleObligatoire = EstObligatoire_EMMST(sColonneBdD, ligne)
+        Exit Function
+    End If
+
     Select Case sTable & "|" & sColonneBdD
 
         ' ----------------- TachesATM -----------------
@@ -81,8 +88,7 @@ Public Function SIRUS_RegleObligatoire(ByVal sTable As String, _
         '   (en grande partie deja Obligatoire=Oui en config).
 
         ' ----------------- EMMST -----------------
-        ' TODO Phase 2.1 : Date peremption obligatoire si Reutilisable=Non,
-        '   Outillage specifique transport obligatoire si Poids > seuil, etc.
+        ' Regles dans EstObligatoire_EMMST (routage en tete de fonction, 2026-12-23).
 
         ' ----------------- ProjetSLI -----------------
         ' TODO Phase 2.1 : interlocuteurs DL obligatoires selon scope, etc.
@@ -540,6 +546,53 @@ Private Function ContientDiametreVis(ByVal s As String) As Boolean
 End Function
 
 ' =========================================================================
+' EstObligatoire_EMMST
+' =========================================================================
+' Matrice MeQ EMMST (validee Thomas 2026-12-23). Tous les champs de saisie
+' sont en Obligatoire = "Oui" dans le config ; seuls les 5 conditionnels
+' passent ici.
+'
+' Entrees : sColonneBdD = champ evalue, ligne = Dictionary {ColonneBdD -> valeur}.
+' Sortie  : True si le champ est obligatoire pour cette ligne.
+'
+'   - DatePeremption, DureePeremption : obligatoires sauf si
+'     MotifNAPeremptible_EMMST = "NA".
+'   - CommentaireManutention / Stockage / Transport : obligatoires seulement
+'     si la Precaution correspondante est cochee (-1).
+Private Function EstObligatoire_EMMST(ByVal sColonneBdD As String, ByRef ligne As Object) As Boolean
+    Select Case sColonneBdD
+        Case "DatePeremption_EMMST", "DureePeremption_EMMST"
+            EstObligatoire_EMMST = (UCase$(Trim$(CStr(GetVal(ligne, "MotifNAPeremptible_EMMST")))) <> "NA")
+
+        Case "CommentaireManutention_EMMST"
+            EstObligatoire_EMMST = EstCoche(GetVal(ligne, "PrecautionManutention_EMMST"))
+
+        Case "CommentaireStockage_EMMST"
+            EstObligatoire_EMMST = EstCoche(GetVal(ligne, "PrecautionStockage_EMMST"))
+
+        Case "CommentaireTransport_EMMST"
+            EstObligatoire_EMMST = EstCoche(GetVal(ligne, "PrecautionTransport_EMMST"))
+
+        Case Else
+            EstObligatoire_EMMST = False
+    End Select
+End Function
+
+' True si la valeur represente une case cochee. En BdD une coche vaut -1 ;
+' selon la source (ADO, cellule Excel) elle peut arriver en Boolean ou en texte.
+Private Function EstCoche(ByVal v As Variant) As Boolean
+    Dim s As String
+
+    If VarType(v) = vbBoolean Then
+        EstCoche = CBool(v)
+        Exit Function
+    End If
+
+    s = UCase$(Trim$(CStr(v)))
+    EstCoche = (s = "-1" Or s = "1" Or s = "VRAI" Or s = "TRUE" Or s = "OUI")
+End Function
+
+' =========================================================================
 ' TESTS
 ' =========================================================================
 
@@ -667,6 +720,36 @@ Public Sub Test_Regle_TachesATM_MatriceMeQ()
     Call VerifTache("Description NA : temps rempli -> non conforme", SIRUS_RegleConformite("TachesATM", "TempsEstimeHeures_TACHEATM", d) <> "", True)
 End Sub
 
+Public Sub Test_Regle_EMMST_MatriceMeQ()
+    ' Test : matrice MeQ EMMST 2026-12-23 (5 champs conditionnels).
+    ' Chaque ligne affiche [OK] ou [KO] dans la fenetre Execution.
+    Dim d As Object
+
+    Debug.Print "=== Test_Regle_EMMST_MatriceMeQ ==="
+
+    ' --- Peremption ---
+    Set d = CreateObject("Scripting.Dictionary")
+    d("MotifNAPeremptible_EMMST") = ""
+    Call VerifTache("Motif vide : date peremption oblig", SIRUS_RegleObligatoire("EMMST", "DatePeremption_EMMST", d), True)
+    Call VerifTache("Motif vide : duree peremption oblig", SIRUS_RegleObligatoire("EMMST", "DureePeremption_EMMST", d), True)
+    d("MotifNAPeremptible_EMMST") = "NA"
+    Call VerifTache("Motif NA : date peremption non oblig", SIRUS_RegleObligatoire("EMMST", "DatePeremption_EMMST", d), False)
+    Call VerifTache("Motif NA : duree peremption non oblig", SIRUS_RegleObligatoire("EMMST", "DureePeremption_EMMST", d), False)
+
+    ' --- Precautions / commentaires ---
+    Set d = CreateObject("Scripting.Dictionary")
+    d("PrecautionManutention_EMMST") = -1
+    d("PrecautionStockage_EMMST") = 0
+    d("PrecautionTransport_EMMST") = True
+    Call VerifTache("Precaution manutention -1 : commentaire oblig", SIRUS_RegleObligatoire("EMMST", "CommentaireManutention_EMMST", d), True)
+    Call VerifTache("Precaution stockage 0 : commentaire non oblig", SIRUS_RegleObligatoire("EMMST", "CommentaireStockage_EMMST", d), False)
+    Call VerifTache("Precaution transport True : commentaire oblig", SIRUS_RegleObligatoire("EMMST", "CommentaireTransport_EMMST", d), True)
+    d("PrecautionTransport_EMMST") = ""
+    Call VerifTache("Precaution transport vide : commentaire non oblig", SIRUS_RegleObligatoire("EMMST", "CommentaireTransport_EMMST", d), False)
+    d("PrecautionStockage_EMMST") = "-1"
+    Call VerifTache("Precaution stockage '-1' texte : commentaire oblig", SIRUS_RegleObligatoire("EMMST", "CommentaireStockage_EMMST", d), True)
+End Sub
+
 Private Sub VerifTache(ByVal sLibelle As String, ByVal bObtenu As Boolean, ByVal bAttendu As Boolean)
     Dim sStatut As String
     If bObtenu = bAttendu Then sStatut = "OK" Else sStatut = "KO"
@@ -692,6 +775,7 @@ End Sub
 Public Sub Test_Regle_Toutes()
     Call Test_Regle_Produit_MatriceMeQ
     Call Test_Regle_TachesATM_MatriceMeQ
+    Call Test_Regle_EMMST_MatriceMeQ
     Call Test_Regle_Alerte_MTBFInferieur
 End Sub
 

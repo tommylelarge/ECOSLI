@@ -23,7 +23,7 @@ Public Const SIRUS_CONFIG_LISTOBJ  As String = "tblSIRUSConfig"
 ' O1 de SIRUS_Config par SIRUS_VerifierConfigAJour : si different,
 ' force le rebuild automatique (au prochain Ctrl+W). Permet d eviter
 ' que les ingenieurs ASL aient un config obsolete apres une maj du .xlam.
-Public Const SIRUS_CONFIG_VERSION  As String = "2026-12-23-v7"
+Public Const SIRUS_CONFIG_VERSION  As String = "2026-12-23-v8"
 
 ' Noms de table (valeurs de la colonne "Table" du config)
 Public Const SIRUS_TBL_PRODUIT     As String = "Produit"
@@ -438,6 +438,13 @@ Private Sub PeuplerEMMST(lo As ListObject)
     ' ColonneBdD = vrais noms BdD (cf. Champs_BDD.xlsx, colonne EMMST).
     ' 38 champs alignes sur Champs_BDD.xlsx. Brief 6.3 : feuille longue
     ' sectionnee, "tous champs attendus" (la plupart Non bloquants).
+    '
+    ' Matrice MeQ EMMST validee Thomas 2026-12-23 : tous les champs de saisie
+    ' sont obligatoires, avec 5 conditionnels (regles dans
+    ' G_SIRUS_Regles.EstObligatoire_EMMST) :
+    '   * Date + Duree de peremption : sauf si MotifNAPeremptible = "NA"
+    '   * Commentaire Manutention / Stockage / Transport : seulement si la
+    '     Precaution correspondante est cochee (-1)
 
     ' --- Identification ---
     Call AjouterChamp(lo, "EMMST", "DTR", "DTR_EMMST", 10, _
@@ -476,111 +483,123 @@ Private Sub PeuplerEMMST(lo As ListObject)
     ' --- Conditionnement ---
     Call AjouterChamp(lo, "EMMST", "Unite conditionnement", _
                       "UniteConditionnement_EMMST", 300, _
-                      "Texte", "", "Non", "", "Saisie", "", 0, "", "")
+                      "Texte", "", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Date peremption", _
                       "DatePeremption_EMMST", 310, _
-                      "Date", "", "Non", "", "Saisie", "", 0, "", "")
+                      "Date", "", "Conditionnel", "Sauf si MotifNAPeremptible = NA", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Duree peremption", _
                       "DureePeremption_EMMST", 320, _
-                      "Texte", "", "Non", "", "Saisie", "", 0, "", "")
+                      "Texte", "", "Conditionnel", "Sauf si MotifNAPeremptible = NA", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Reutilisable", _
                       "Reutilisable_EMMST", 330, _
-                      "Booleen", "Booleen", "Non", "", "Saisie", "", 0, "", "")
+                      "Booleen", "Booleen", "Oui", "", "Saisie", "", 1, "", "")
 
     ' --- Marquage / Manutention ---
     Call AjouterChamp(lo, "EMMST", "Etiquette emballage", _
                       "EtiquetteEmballage_EMMST", 400, _
-                      "Texte", "", "Non", "", "Saisie", "", 0, "", "")
+                      "Texte", "", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Marquage equipement", _
                       "MarquageEquipement_EMMST", 410, _
-                      "Texte", "", "Non", "", "Saisie", "", 0, "", "")
+                      "Texte", "", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Manutention equipement", _
                       "ManutentionEquipement_EMMST", 420, _
-                      "Texte", "", "Non", "", "Saisie", "", 0, "", "")
+                      "Texte", "", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Outillage specifique manutention", _
                       "OutillageSpecifiqueManutention_EMMST", 430, _
-                      "Texte", "", "Non", "", "Saisie", "", 0, "", "")
+                      "Texte", "", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Precaution manutention", _
                       "PrecautionManutention_EMMST", 440, _
-                      "Texte", "", "Non", "", "Saisie", "", 0, "", "")
+                      "Texte", "", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Type outil", _
                       "TypeOutil_EMMST", 450, _
-                      "Texte", "", "Non", "", "Saisie", "", 0, "", "")
+                      "Texte", "", "Oui", "", "Saisie", "", 1, "", "")
 
     ' --- Stockage (booleens + commentaires) ---
     Call AjouterChamp(lo, "EMMST", "Position stockage", _
                       "PositionStockage_EMMST", 500, _
-                      "Texte", "", "Non", "", "Saisie", "", 0, "", "")
+                      "Texte", "", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Stockage exterieur", _
                       "StockageExterieur_EMMST", 510, _
-                      "Booleen", "Booleen", "Non", "", "Saisie", "", 0, "", "")
+                      "Booleen", "Booleen", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Stockage sous abri", _
                       "StockageSousAbri_EMMST", 520, _
-                      "Booleen", "Booleen", "Non", "", "Saisie", "", 0, "", "")
+                      "Booleen", "Booleen", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Stockage air libre", _
                       "StockageAirLibre_EMMST", 530, _
-                      "Booleen", "Booleen", "Non", "", "Saisie", "", 0, "", "")
+                      "Booleen", "Booleen", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Stockage hors poussiere", _
                       "StockageHorsPoussiere_EMMST", 540, _
-                      "Booleen", "Booleen", "Non", "", "Saisie", "", 0, "", "")
+                      "Booleen", "Booleen", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Stockage hors eau", _
                       "StockageHorsEau_EMMST", 550, _
-                      "Booleen", "Booleen", "Non", "", "Saisie", "", 0, "", "")
+                      "Booleen", "Booleen", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Stockage interieur", _
                       "StockageInterieur_EMMST", 560, _
-                      "Booleen", "Booleen", "Non", "", "Saisie", "", 0, "", "")
+                      "Booleen", "Booleen", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Stockage chaud", _
                       "StockageChaud_EMMST", 570, _
-                      "Booleen", "Booleen", "Non", "", "Saisie", "", 0, "", "")
+                      "Booleen", "Booleen", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Stockage froid", _
                       "StockageFroid_EMMST", 580, _
-                      "Booleen", "Booleen", "Non", "", "Saisie", "", 0, "", "")
+                      "Booleen", "Booleen", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Stockage hors lumiere", _
                       "StockageHorsLumiere_EMMST", 590, _
-                      "Booleen", "Booleen", "Non", "", "Saisie", "", 0, "", "")
+                      "Booleen", "Booleen", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Gerbable", _
                       "Gerbable_EMMST", 600, _
-                      "Booleen", "Booleen", "Non", "", "Saisie", "", 0, "", "")
+                      "Booleen", "Booleen", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Moyen stockage", _
                       "MoyenStockage_EMMST", 610, _
-                      "Texte", "", "Non", "", "Saisie", "", 0, "", "")
+                      "Texte", "", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Precaution stockage", _
                       "PrecautionStockage_EMMST", 620, _
-                      "Texte", "", "Non", "", "Saisie", "", 0, "", "")
+                      "Texte", "", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Maintenance stockage", _
                       "MaintenanceStockage_EMMST", 630, _
-                      "Texte", "", "Non", "", "Saisie", "", 0, "", "")
+                      "Texte", "", "Oui", "", "Saisie", "", 1, "", "")
 
     ' --- Transport (presents dans les SQL existants, absents de Champs_BDD) ---
     Call AjouterChamp(lo, "EMMST", "Moyen transport", _
                       "MoyenTransport_EMMST", 660, _
-                      "Texte", "", "Non", "", "Saisie", "", 0, "", "")
+                      "Texte", "", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Outillage specifique transport", _
                       "OutillageSpecifiqueTransport_EMMST", 670, _
-                      "Texte", "", "Non", "", "Saisie", "", 0, "", "")
+                      "Texte", "", "Oui", "", "Saisie", "", 1, "", "")
 
     ' --- Commentaires (par section) ---
     Call AjouterChamp(lo, "EMMST", "Commentaire emballage", _
                       "CommentaireEmballage_EMMST", 700, _
-                      "Texte", "", "Non", "", "Saisie", "", 0, "", "")
+                      "Texte", "", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Commentaire marquage", _
                       "CommentaireMarquage_EMMST", 710, _
-                      "Texte", "", "Non", "", "Saisie", "", 0, "", "")
+                      "Texte", "", "Oui", "", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Commentaire manutention", _
                       "CommentaireManutention_EMMST", 720, _
-                      "Texte", "", "Non", "", "Saisie", "", 0, "", "")
+                      "Texte", "", "Conditionnel", "PrecautionManutention cochee (-1)", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Commentaire stockage", _
                       "CommentaireStockage_EMMST", 730, _
-                      "Texte", "", "Non", "", "Saisie", "", 0, "", "")
+                      "Texte", "", "Conditionnel", "PrecautionStockage cochee (-1)", "Saisie", "", 1, "", "")
     Call AjouterChamp(lo, "EMMST", "Commentaire transport", _
                       "CommentaireTransport_EMMST", 740, _
-                      "Texte", "", "Non", "", "Saisie", "", 0, "", "")
+                      "Texte", "", "Conditionnel", "PrecautionTransport cochee (-1)", "Saisie", "", 1, "", "")
 
     ' --- Versioning ---
     Call AjouterChamp(lo, "EMMST", "Version", _
                       "Version_EMMST", 900, _
                       "Texte", "", "Non", "", "Auto", "", 0, "", _
                       "Version de la fiche EMMST (geree en interne).")
+
+    ' --- Champs ajoutes 2026-12-23 (matrice MeQ EMMST) ---
+    ' Champ pilote : "NA" => Date et Duree de peremption non obligatoires.
+    ' Jamais obligatoire lui-meme (vide = produit peremptible).
+    Call AjouterChamp(lo, "EMMST", "Motif NA peremptible", _
+                      "MotifNAPeremptible_EMMST", 305, _
+                      "Texte", "", "Non", "", "Saisie", "", 0, "", _
+                      "NA si le produit n'est pas peremptible. Vide sinon.")
+    ' Coche (-1) => Commentaire transport obligatoire.
+    Call AjouterChamp(lo, "EMMST", "Precaution transport", _
+                      "PrecautionTransport_EMMST", 680, _
+                      "Texte", "", "Oui", "", "Saisie", "", 1, "", "")
 End Sub
 
 ' =========================================================================
