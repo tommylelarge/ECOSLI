@@ -6,11 +6,11 @@ Format : `[Date] — Auteur — Périmètre`, puis liste des changements par mod
 
 ---
 
-## 2026-12-23 — Providor PM : Maintenance level + EMMST : fiche Dataplug adapter
+## 2026-12-23 — Providor PM : Maintenance level + EMMST : fiche Dataplug adapter + nouveau dossier de mise à jour auto
 
 Session focus : deux remarques utilisateurs. (1) La colonne `Maintenance level` de la feuille `Preventive maintenance` du Providor n'était pas remplie (elle l'était déjà en BS et CM). (2) Le Dataplug adapter, outillage posé en dur dans la `Tool List` du Providor, n'avait pas de fiche EMMST puisqu'il n'est pas dans la PBS.
 
-Commits : `5003513`, `ad6101b`.
+Commits : `5003513`, `ad6101b`, `bbe9abb`.
 
 **Point de rollback** : `c3bff8a` (dernier état stable avant cette session).
 
@@ -45,15 +45,31 @@ Encoding préservé (`Z_Variables` et `D_Providor_Utilitaires` en cp1252, `D_Pro
 
 Les tableaux étendus ne fuient pas vers le Providor : `RecupererDonneesPBS_Providor` relit ses propres colonnes à chaque génération.
 
+### Commit `bbe9abb` — Mise à jour auto : nouveau dossier source du complément
+
+Thomas change l'emplacement de dépôt du complément sur SharePoint.
+
+`A_2_ModUpdate.bas` (`Update_AddIn_Entry` et `CheckForUpdatesOnStartup`) :
+- Ancien dossier source : `…\01. BDD SLI\01_BDD_Consultation_Alstom\01_ECOSLI\ecosli.xlam`.
+- Nouveau dossier source : `…\01. BDD SLI\03_OutilsExcel\01_ECOSLI_Prod\ECOSLI_Complement\ecosli.xlam` (même bibliothèque `DIS Service VBN Pole ISR - Outils Métier ISR`, toujours préfixée par `%USERPROFILE%\Alstom`).
+- Nom de fichier (`ecosli.xlam`) et critère de détection (date de modification du fichier, marge 1 minute) inchangés. Rien à modifier dans le registre des postes (`HKCU\Software\AlstomSLI\AddinPath` ne contient que le chemin du complément installé).
+
+**Procédure de transition** (à faire une seule fois) :
+1. Générer le `ecosli.xlam` contenant ce commit.
+2. Le déposer **dans l'ancien dossier** (`01_BDD_Consultation_Alstom\01_ECOSLI`) : les utilisateurs actuels le reçoivent par la proposition habituelle au démarrage d'Excel.
+3. Le déposer aussi dans le nouveau dossier, qui devient l'unique lieu de dépôt pour les versions suivantes.
+4. Laisser la version de transition dans l'ancien dossier pour les retardataires.
+
 ### À tester en VBE
 
-1. Pull des commits `5003513` + `ad6101b`.
-2. Ré-importer `Z_Variables.bas`, `D_Providor_Utilitaires.bas`, `D_Providor_Maintenance.bas`, `D_Providor_Finalisation.bas`, `C_EMMST_Main.bas`. Puis Débogage → Compiler.
+1. Pull des commits `5003513` + `ad6101b` + `bbe9abb`.
+2. Ré-importer `Z_Variables.bas`, `D_Providor_Utilitaires.bas`, `D_Providor_Maintenance.bas`, `D_Providor_Finalisation.bas`, `C_EMMST_Main.bas`, `A_2_ModUpdate.bas`. Puis Débogage → Compiler.
 3. **Providor** : générer sur un projet avec des lignes PM HARD et SOFT. La colonne `Maintenance level` de PM doit valoir 3 pour un LRU, 4 pour un SRU, et être identique sur les lignes HARD et SOFT d'un même DTR. Comparer avec la colonne `Maintenance level` de BS pour le même DTR.
 4. **Providor, non-régression** : la Tool List affiche toujours `DATAPLUG ADAPTER` / `DTR0000222700` avec son prix.
 5. **EMMST, PBS avec Dataplug** (désignation contenant `DATAPLUG` hors `GES`) : une ligne supplémentaire en fin de sommaire (DTR `DTR0000222700`, `DATAPLUG ADAPTER`, `Outillage`), une feuille `DTR0000222700_Outi` remplie ou marquée `A creer`, lien hypertexte fonctionnel. Tester aussi en EN (`Tooling`).
 6. **EMMST, PBS avec uniquement `GES DATAPLUG`** ou sans Dataplug : aucune ligne ni feuille supplémentaire, livrable identique à avant.
 7. **EMMST, PBS avec plusieurs lignes Dataplug** : une seule fiche Dataplug adapter.
+8. **Mise à jour auto** : déposer un `ecosli.xlam` plus récent dans le nouveau dossier `ECOSLI_Complement`, relancer Excel → la fenêtre « Une nouvelle version de l'add-in est disponible ! » doit apparaître ; accepter et vérifier le remplacement + la réouverture d'Excel.
 
 ---
 
