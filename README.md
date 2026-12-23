@@ -100,7 +100,7 @@ De là, l'utilisateur peut :
 - **Générer** les livrables SLI (ATM V1, ATM V2, EMMST, Providor) depuis la PBS active.
 - **Rafraîchir la PBS** contre la BdD (cascade prix Spare / Repair, présence multi-tables, calculs locaux).
 - **Faire une demande BdD** via SIRUS (Création / Modification / Suppression Produit ou ATM).
-- **Visualiser** la cohérence PBS ↔ BdD dans la `ListView_Generation` (10 colonnes : DTR, Nb projets, ATM-Info, ATM-Taches, EMMST, Produit, Prix Spare, Source Spare, Prix Repair, Source Repair).
+- **Visualiser** la cohérence PBS ↔ BdD dans la `ListView_Generation` (8 colonnes : DTR, Nb projets, ATM-Info, ATM-Taches, EMMST, Produit, Source Prix Spare, Source Prix Repair).
 
 ---
 

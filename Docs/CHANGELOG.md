@@ -10,7 +10,7 @@ Format : `[Date] — Auteur — Périmètre`, puis liste des changements par mod
 
 Session focus : Thomas revoit les pourcentages affichés dans la `ListView_Generation` à l'ouverture d'ECOSLI. Revue table par table dans l'ordre des colonnes : ATM-Info (confirmée sans changement), ATM-Tâche (refonte ci-dessous, validée en VBE par Thomas : 18 tests OK, 0 colonne absente), EMMST (refonte ci-dessous, validée en VBE), Produit (refonte ci-dessous).
 
-Commits : `d7cab3f`, `b94da35`, `b6b5b8e`.
+Commits : `d7cab3f`, `b94da35`, `b6b5b8e`, `421ca20`.
 
 **Point de rollback** : `8ba2eab` (dernier commit avant la revue MeQ).
 
@@ -142,6 +142,32 @@ Doc : `Docs/SIRUS_REGLES.md` (section Table Produit réécrite).
 3. Lancer `Test_DiagnostiquerEcartsConfig_Toutes` : Produit doit remonter 0 colonne absente (valide le nouveau nom du Lead Time Repair et les colonnes prix).
 4. Ouvrir ECOSLI (Ctrl+W) : le config se reconstruit (v9). Vérifier qu'un produit complet atteint bien 100 %, et contrôler 2 ou 3 DTR : un `NA`, un `MTBF + DVL HARD`, un LRUNR.
 5. Non-régression : colonnes ATM-Info, ATM-Tâche et EMMST inchangées.
+
+### Commit `421ca20` — ListView Generation : retrait des 6 colonnes qualité prix, ajout de 2 colonnes Source Prix
+
+Matrice Produit v0.3 validée par Thomas (tests VBE OK dans la fenêtre Exécution). Suite de la revue : simplification des colonnes, les colonnes de qualité des prix n'étant plus utilisées.
+
+`G_SIRUS_UserForm.bas` (`SIRUS_ConfigListViewGeneration`) :
+- Retrait des en-têtes `Qualite Prix Spare`, `Source Ecart Spare`, `Source Manque Spare`, `Qualite Prix Repair`, `Source Ecart Repair`, `Source Manque Repair`.
+- Ajout de `Source Prix Spare` et `Source Prix Repair` (largeur 220). La ListView passe de 12 à 8 colonnes.
+
+`G_SIRUS_PBS.bas` :
+- `SIRUS_RemplirListViewGeneration` : retrait du bloc qui lisait les 3 prix de DATA_ASL et appelait `EvaluerQualitePrix` ; ajout des 2 cellules Source Prix après le MeQ Produit ; variables `vMan` / `vFrs` / `vCat` / `resSpare` / `resRepair` supprimées.
+- Nouveau helper privé **`TexteSourcePrix(dtr, sColPrix, sColRef)`** : renvoie `prix | référence catalogue` (prix formaté `#,##0.00` s'il est numérique, texte brut sinon), lu dans le cache `dictProduit_Rows` sans requête supplémentaire.
+- `EvaluerQualitePrix`, `CouleurQualite`, `LireCellule` et `Test_EvaluerQualitePrix` laissés en place (plus appelés par la ListView).
+
+Hypothèses à valider par Thomas :
+- La référence catalogue est lue dans les colonnes `Dates de validite des prix SPARE / REPAIR connus sur Projet (ASL)_PRODUIT` de la feuille Produit (d'après le config, elles portent la `Ref Catalogue` de `Produit_SnapShotPrix`). Pas de lecture directe de la feuille `Produit_SnapShotPrix`.
+- Deux colonnes (Spare et Repair) plutôt qu'une seule colonne « Source Prix ».
+
+Doc : `Docs/SIRUS_REGLES.md` (tableau des colonnes), `README.md`, `Docs/ECOSLI_SYNTHESE.md`.
+
+### À tester en VBE (ListView)
+
+1. Pull du commit `421ca20`. Ré-importer `G_SIRUS_PBS.bas` et `G_SIRUS_UserForm.bas`. Débogage → Compiler.
+2. Ouvrir ECOSLI (Ctrl+W) : 8 colonnes, les 2 dernières au format `prix | référence catalogue`.
+3. Vérifier sur 2 ou 3 DTR que prix et référence correspondent à la dernière ligne de `Produit_SnapShotPrix`.
+4. DTR absent de Produit ou sans prix : cellule vide. Produit non réparable : Source Prix Repair vide.
 
 ---
 

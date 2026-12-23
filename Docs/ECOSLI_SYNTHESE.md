@@ -76,7 +76,7 @@ SIRUS est le sous-système qui permet à l'utilisateur de pousser des demandes d
    - Calcul du taux KO ; bloquant si > 20 %
 3. **Page Generation** (`G_SIRUS_PBS.SIRUS_RemplirListViewGeneration`) — vue PBS du classeur actif avec, par DTR :
    - Présence en BdD (Projet_ASL / Info_ATM / Taches_ATM / EMMST / Produit)
-   - Qualité Spare / Repair calculée à partir de 3 sources de prix : Manuel, Fournisseur Alstom, Catalogue ISP. Règles dans `G_SIRUS_PBS.EvaluerQualitePrix` :
+   - (Retiré de la ListView le 2026-12-23, remplacé par 2 colonnes Source Prix Spare / Repair lues dans la feuille Produit ; le calcul reste disponible dans le code.) Qualité Spare / Repair calculée à partir de 3 sources de prix : Manuel, Fournisseur Alstom, Catalogue ISP. Règles dans `G_SIRUS_PBS.EvaluerQualitePrix` :
      - 0–1 source connue → `NOK - Manque`
      - 2 sources, écart > 25 % à la médiane → `NOK - Manque & Ecart`
      - 2 sources, écart ≤ 25 % → `NOK - Manque`

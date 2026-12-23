@@ -163,6 +163,12 @@ La `ListView_Generation` (onglet Generation du UserForm) affiche pour chaque DTR
 | ATM - Taches | idem (moyenne sur toutes les tâches du DTR) | idem |
 | EMMST | idem | idem |
 | Produit | idem | idem |
+| Source Prix Spare | Prix à date + référence catalogue, ex. `1 250,00 \| D&IS Catalogue v25_05` | — |
+| Source Prix Repair | idem pour le Repair | — |
+
+Les colonnes Source Prix (depuis 2026-12-23) sont lues dans la feuille `Produit` de la BdD, via le cache déjà chargé pour le MeQ : colonnes `Prix SPARE / REPAIR catalogue a date_PRODUIT` et `Dates de validite des prix SPARE / REPAIR connus sur Projet (ASL)_PRODUIT`, alimentées par formule depuis `Produit_SnapShotPrix`. Helper : `G_SIRUS_PBS.TexteSourcePrix`. Cellule vide si le DTR est absent de Produit ou sans prix ni référence.
+
+Les 6 colonnes Qualité Prix / Source Ecart / Source Manque (Spare et Repair), calculées depuis DATA_ASL, ont été retirées de l'affichage le 2026-12-23. `EvaluerQualitePrix` et `Test_EvaluerQualitePrix` restent dans `G_SIRUS_PBS.bas` mais ne sont plus appelés par la ListView.
 
 Le tooltip de ligne (`ListItem.ToolTipText`, hover sur la cellule DTR) affiche la liste des projets connus pour ce DTR : `Projets connus (N) : ProjA, ProjB, ProjC`. MSComctlLib v6 ne supporte pas le tooltip par sub-item, donc c'est niveau ligne.
 
