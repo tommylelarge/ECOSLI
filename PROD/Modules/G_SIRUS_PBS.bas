@@ -586,15 +586,25 @@ Private Function ChargerRowsTableBdD_Optim(ByVal nomTable As String, _
     '    Dictionnaire pour eviter doublons.
     Set dictCols = CreateObject("Scripting.Dictionary")
     dictCols.CompareMode = vbTextCompare
+    Dim dictNomsLongs As Object      ' nom tronque (64) -> nom complet du config
+    Dim vVal As Variant
+    Set dictNomsLongs = CreateObject("Scripting.Dictionary")
+    dictNomsLongs.CompareMode = vbTextCompare
     dictCols(colonneDTR) = True
     If LenB(sExtraCol) > 0 Then dictCols(sExtraCol) = True
     If Not configCol Is Nothing Then
         For Each def In configCol
-            If LenB(def.ColonneBdD) > 0 And def.Source = "Saisie" Then
+            ' Saisie + SnapShotPrix : les 7 champs prix du Produit sont
+            ' renvoyes par formule dans la feuille Produit (2026-12-23).
+            If LenB(def.ColonneBdD) > 0 And (def.Source = "Saisie" Or def.Source = "SnapShotPrix") Then
                 ' Skip placeholders ??_*_a_definir (n'existent pas en BdD).
                 If Left$(def.ColonneBdD, 3) <> "??_" Then
-                    sColTrim = def.ColonneBdD
+                    ' ACE tronque les noms de colonnes a 64 caracteres : on
+                    ' SELECT le nom tronque et on memorise le nom complet pour
+                    ' le reposer en cle du rowDict (les regles lisent le nom complet).
+                    sColTrim = TronquerColonneBdD(def.ColonneBdD)
                     If Not dictCols.Exists(sColTrim) Then dictCols(sColTrim) = True
+                    If sColTrim <> def.ColonneBdD Then dictNomsLongs(sColTrim) = def.ColonneBdD
                 End If
             End If
         Next def
@@ -632,10 +642,12 @@ Private Function ChargerRowsTableBdD_Optim(ByVal nomTable As String, _
                 ' Ne stocke jamais Null (provoque "Utilisation incorrecte
                 ' de Null" plus tard sur CStr/Trim). Vide = "".
                 If IsNull(f.Value) Then
-                    rowDict(f.Name) = ""
+                    vVal = ""
                 Else
-                    rowDict(f.Name) = f.Value
+                    vVal = f.Value
                 End If
+                rowDict(f.Name) = vVal
+                If dictNomsLongs.Exists(f.Name) Then rowDict(CStr(dictNomsLongs(f.Name))) = vVal
             Next f
 
             If dict.Exists(dtrVal) Then

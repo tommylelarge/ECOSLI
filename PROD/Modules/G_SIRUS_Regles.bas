@@ -50,14 +50,7 @@ Public Function SIRUS_RegleObligatoire(ByVal sTable As String, _
     ' ligne : Dictionary {ColonneBdD -> valeur} de la ligne en cours.
 
     ' ----------------- Produit -----------------
-    ' Logique factorisee sur les 19 champs MeQ v0.2 (refonte 2026-07-07,
-    ' portee en PROD 2026-10-23 v4) :
-    '   Base 3 champs toujours obligatoires -> DTR, Designation, Node type.
-    '   Si MotifNonApplicabilite_PRODUIT = "NA" -> rien d'autre n'est obligatoire.
-    '   Sinon (Motif = "OK") : 16 champs restants obligatoires avec exemptions :
-    '     * DVL HARDWARE oblig ssi MotifPreventif in {HARD, BOTH}
-    '     * DVL SOFTWARE oblig ssi MotifPreventif in {SOFT, BOTH}
-    '     * 3 champs REPAIR non obligatoires si NodeType in {LRUNR, SRUNR}
+    ' Matrice MeQ Produit v0.3 (2026-12-23) : cf. EstObligatoire_Produit.
     If sTable = "Produit" Then
         SIRUS_RegleObligatoire = EstObligatoire_Produit(sColonneBdD, ligne)
         Exit Function
@@ -288,86 +281,80 @@ End Function
 ' =========================================================================
 ' EstObligatoire_Produit
 ' =========================================================================
-' Applique la matrice MeQ v0.2 sur les 19 champs Produit :
-'   - Base (3) : DTR, Designation, Node type -> toujours True.
-'   - Si MotifNonApplicabilite = "NA" : rien d'autre n'est obligatoire.
-'   - Sinon : les 16 autres champs sont obligatoires, avec 3 exemptions :
-'       * DVL HARDWARE ssi MotifPreventif in {HARD, BOTH}
-'       * DVL SOFTWARE ssi MotifPreventif in {SOFT, BOTH}
-'       * 3 champs REPAIR : non obligatoires si NodeType in {LRUNR, SRUNR}
-'   - Autres champs Produit hors 19 (Famille Gen, Ref RAM, Ref datasheet,
-'     Ref MUL install/soft/interface) : jamais obligatoires ici (le config
-'     les met deja Obligatoire=Non, donc en pratique on n'entre pas ici).
+' Matrice MeQ Produit v0.3 (validee Thomas 2026-12-23) sur 18 champs.
+'
+' Entrees : sColonneBdD = champ evalue, ligne = Dictionary {ColonneBdD -> valeur}.
+' Sortie  : True si le champ est obligatoire pour ce produit.
+'
+'   - 12 champs toujours obligatoires (aussi en Obligatoire = "Oui" dans le
+'     config) : DTR, Designation, Node type, Fournisseur, Reference
+'     fournisseur, Motif NA, Drawing number, Reference MUL maintenance,
+'     4 champs SPARE.
+'   - 3 champs REPAIR : obligatoires sauf si le Node type contient "NR".
+'   - MTBF intrinseque, DVL HARD, DVL SOFT : selon le Motif NA
+'       OK FULL          -> les trois
+'       MTBF + DVL HARD  -> MTBF + DVL HARD
+'       MTBF + DVL SOFT  -> MTBF + DVL SOFT
+'       MTBF             -> MTBF
+'       NA               -> aucun
+'       vide / inconnu   -> les trois (le Motif NA est deja compte manquant)
+'   - Tout autre champ (dont Motif NA Preventif, sorti du calcul) : False.
 Private Function EstObligatoire_Produit(ByVal sColonneBdD As String, ByRef ligne As Object) As Boolean
-    ' Noms BdD avec caracteres non-ASCII construits via ChrW pour eviter
-    ' toute normalisation par l'editeur VBA / re-import du .bas :
-    '   NodeType : "...LRU/SRU" + U+2026 (HORIZONTAL ELLIPSIS) + ")..."
-    '   Motif_Non... : underscore apres "Motif" (nom BdD 2026-07-07).
+    ' Nom BdD du Node type construit via ChrW (ellipse U+2026) pour eviter
+    ' toute normalisation par l'editeur VBA / re-import du .bas.
     Dim sColNodeType As String
     sColNodeType = "Node type Produit (LRU/SRU" & ChrW(&H2026) & ")_PRODUIT"
-    Const COL_MOTIFNA   As String = "MotifNonApplicabilite_PRODUIT"
-    Const COL_MOTIFPREV As String = "Motif_NonApplicabilitePreventif_PRODUIT"
 
-    ' Base : toujours obligatoire (meme si MotifNA = NA).
+    Dim motif As String
+    Dim nodeType As String
+
     Select Case sColonneBdD
-        Case "DTR", "Designation_PRODUIT", sColNodeType
-            EstObligatoire_Produit = True
-            Exit Function
-    End Select
 
-    ' Lecture des 3 champs qui pilotent les regles.
-    Dim motifNA As String, motifPrev As String, nodeType As String
-    motifNA = UCase$(Trim$(CStr(GetVal(ligne, COL_MOTIFNA))))
-    motifPrev = UCase$(Trim$(CStr(GetVal(ligne, COL_MOTIFPREV))))
-    nodeType = UCase$(Trim$(CStr(GetVal(ligne, sColNodeType))))
-
-    ' Si MotifNA = "NA" : plus rien n'est obligatoire (seule la base compte).
-    If motifNA = "NA" Then
-        EstObligatoire_Produit = False
-        Exit Function
-    End If
-
-    ' DVL HARDWARE : oblig ssi MotifPreventif in {HARD, BOTH}.
-    If sColonneBdD = "Duree de vie generique Produit HARDWARE (annee)_PRODUIT" Then
-        EstObligatoire_Produit = (motifPrev = "HARD" Or motifPrev = "BOTH")
-        Exit Function
-    End If
-
-    ' DVL SOFTWARE : oblig ssi MotifPreventif in {SOFT, BOTH}.
-    If sColonneBdD = "Duree de vie generique Produit (annee) SOFTWARE _PRODUIT" Then
-        EstObligatoire_Produit = (motifPrev = "SOFT" Or motifPrev = "BOTH")
-        Exit Function
-    End If
-
-    ' 3 champs REPAIR : non obligatoires si NodeType in {LRUNR, SRUNR}.
-    Select Case sColonneBdD
-        Case "Prix REPAIR catalogue a date_PRODUIT", _
-             "Dates de validite des prix REPAIR connus sur Projet (ASL)_PRODUIT", _
-             "Lead time REPAIR (jours) manuel_PRODUIT"
-            EstObligatoire_Produit = Not (nodeType = "LRUNR" Or nodeType = "SRUNR")
-            Exit Function
-    End Select
-
-    ' 11 autres champs metier des 19 : obligatoires si MotifNA != NA.
-    Select Case sColonneBdD
-        Case "Fournisseur_PRODUIT", _
+        ' --- 12 champs toujours obligatoires ---
+        Case "DTR", "Designation_PRODUIT", sColNodeType, _
+             "Fournisseur_PRODUIT", _
              "Reference fournisseur_PRODUIT", _
-             COL_MOTIFNA, _
-             COL_MOTIFPREV, _
+             "MotifNonApplicabilite_PRODUIT", _
              "Drawing number", _
-             "MTBF intrinseque Produit (h) issu de la datasheet _PRODUIT", _
              "Reference MUL maintenance_PRODUIT", _
              "Prix SPARE catalogue a date_PRODUIT", _
              "Dates de validite des prix SPARE connus sur Projet (ASL)_PRODUIT", _
              "MoQ spare catalogue_PRODUIT", _
              "Lead time SPARE catalogue (jours) a date_PRODUIT"
             EstObligatoire_Produit = True
-            Exit Function
-    End Select
 
-    ' Champs hors 19 (Famille Generique, Ref RAM Report, Ref datasheet,
-    ' Ref MUL install/soft/interface) : jamais obligatoires.
-    EstObligatoire_Produit = False
+        ' --- 3 champs REPAIR : sauf produit non reparable (Node type contient NR) ---
+        Case "Prix REPAIR catalogue a date_PRODUIT", _
+             "Dates de validite des prix REPAIR connus sur Projet (ASL)_PRODUIT", _
+             "Lead time REPAIR catalogue (jours) a date_PRODUIT"
+            nodeType = CStr(GetVal(ligne, sColNodeType))
+            EstObligatoire_Produit = (InStr(1, nodeType, "NR", vbTextCompare) = 0)
+
+        ' --- MTBF intrinseque : sauf Motif NA = NA ---
+        Case "MTBF intrinseque Produit (h) issu de la datasheet _PRODUIT"
+            motif = MotifNA_Normalise(ligne)
+            EstObligatoire_Produit = (motif <> "NA")
+
+        ' --- DVL HARD : OK FULL, MTBF + DVL HARD, ou motif vide / inconnu ---
+        Case "Duree de vie generique Produit HARDWARE (annee)_PRODUIT"
+            motif = MotifNA_Normalise(ligne)
+            EstObligatoire_Produit = Not (motif = "NA" Or motif = "MTBF" Or motif = "MTBF+DVLSOFT")
+
+        ' --- DVL SOFT : OK FULL, MTBF + DVL SOFT, ou motif vide / inconnu ---
+        Case "Duree de vie generique Produit (annee) SOFTWARE _PRODUIT"
+            motif = MotifNA_Normalise(ligne)
+            EstObligatoire_Produit = Not (motif = "NA" Or motif = "MTBF" Or motif = "MTBF+DVLHARD")
+
+        Case Else
+            EstObligatoire_Produit = False
+    End Select
+End Function
+
+' Motif NA du produit en majuscules et sans espaces, pour tolerer les
+' variantes de saisie ("MTBF + DVL HARD" / "MTBF+DVL HARD") :
+'   OKFULL / MTBF+DVLHARD / MTBF+DVLSOFT / MTBF / NA
+Private Function MotifNA_Normalise(ByRef ligne As Object) As String
+    MotifNA_Normalise = UCase$(Replace(CStr(GetVal(ligne, "MotifNonApplicabilite_PRODUIT")), " ", ""))
 End Function
 
 ' =========================================================================
@@ -597,32 +584,41 @@ End Function
 ' =========================================================================
 
 Public Sub Test_Regle_Produit_MatriceMeQ()
-    ' Test : matrice MeQ v0.2 sur les 19 champs Produit.
-    ' Chaque cas construit un row minimal, iterate sur les 19 champs, compte
+    ' Test : matrice MeQ v0.3 sur les 18 champs Produit.
+    ' Chaque cas construit un row minimal, itere sur les 18 champs, compte
     ' nbObl et compare a la valeur attendue.
     Debug.Print "=== Test_Regle_Produit_MatriceMeQ ==="
-    Call VerifierNbObl_Produit("NA",   "*",    "LRU",    3, "MotifNA=NA -> 3")
-    Call VerifierNbObl_Produit("OK",   "HARD", "LRU",   18, "HARD + non-NR -> 18")
-    Call VerifierNbObl_Produit("OK",   "HARD", "LRUNR", 15, "HARD + LRUNR -> 15")
-    Call VerifierNbObl_Produit("OK",   "SOFT", "SRU",   18, "SOFT + non-NR -> 18")
-    Call VerifierNbObl_Produit("OK",   "SOFT", "SRUNR", 15, "SOFT + SRUNR -> 15")
-    Call VerifierNbObl_Produit("OK",   "BOTH", "LRU",   19, "BOTH + non-NR -> 19")
-    Call VerifierNbObl_Produit("OK",   "BOTH", "LRUNR", 16, "BOTH + LRUNR -> 16")
-    Call VerifierNbObl_Produit("OK",   "NA",   "SRU",   17, "NA (prev) + non-NR -> 17")
-    Call VerifierNbObl_Produit("OK",   "NA",   "SRUNR", 14, "NA (prev) + SRUNR -> 14")
+    Call VerifierNbObl_Produit("OK FULL", "LRU", 18, "OK FULL + reparable -> 18")
+    Call VerifierNbObl_Produit("OK FULL", "SRUNR", 15, "OK FULL + SRUNR -> 15")
+    Call VerifierNbObl_Produit("MTBF + DVL HARD", "LRU", 17, "MTBF + DVL HARD + reparable -> 17")
+    Call VerifierNbObl_Produit("MTBF + DVL SOFT", "SRU", 17, "MTBF + DVL SOFT + reparable -> 17")
+    Call VerifierNbObl_Produit("MTBF", "LRU", 16, "MTBF + reparable -> 16")
+    Call VerifierNbObl_Produit("MTBF", "LRUNR", 13, "MTBF + LRUNR -> 13")
+    Call VerifierNbObl_Produit("NA", "LRU", 15, "NA + reparable -> 15")
+    Call VerifierNbObl_Produit("NA", "LRUNR", 12, "NA + LRUNR -> 12")
+    Call VerifierNbObl_Produit("", "LRU", 18, "Motif vide + reparable -> 18")
+
+    ' Verification du champ exige par chaque motif DVL.
+    Dim d As Object
+    Set d = CreateObject("Scripting.Dictionary")
+    d("MotifNonApplicabilite_PRODUIT") = "MTBF + DVL HARD"
+    Call VerifTache("MTBF + DVL HARD : DVL HARD oblig", SIRUS_RegleObligatoire("Produit", "Duree de vie generique Produit HARDWARE (annee)_PRODUIT", d), True)
+    Call VerifTache("MTBF + DVL HARD : DVL SOFT non oblig", SIRUS_RegleObligatoire("Produit", "Duree de vie generique Produit (annee) SOFTWARE _PRODUIT", d), False)
+    d("MotifNonApplicabilite_PRODUIT") = "MTBF + DVL SOFT"
+    Call VerifTache("MTBF + DVL SOFT : DVL SOFT oblig", SIRUS_RegleObligatoire("Produit", "Duree de vie generique Produit (annee) SOFTWARE _PRODUIT", d), True)
+    Call VerifTache("MTBF + DVL SOFT : DVL HARD non oblig", SIRUS_RegleObligatoire("Produit", "Duree de vie generique Produit HARDWARE (annee)_PRODUIT", d), False)
+    Call VerifTache("Motif NA Preventif : sorti du calcul", SIRUS_RegleObligatoire("Produit", "Motif_NonApplicabilitePreventif_PRODUIT", d), False)
 End Sub
 
-Private Sub VerifierNbObl_Produit(ByVal sMotifNA As String, ByVal sMotifPrev As String, _
-                                   ByVal sNodeType As String, ByVal nbAttendu As Long, _
-                                   ByVal sLibelle As String)
-    ' Iterate sur les 19 ColonneBdD et compte combien retournent True.
+Private Sub VerifierNbObl_Produit(ByVal sMotifNA As String, ByVal sNodeType As String, _
+                                   ByVal nbAttendu As Long, ByVal sLibelle As String)
+    ' Itere sur les 18 ColonneBdD et compte combien retournent True.
     Dim sColNT As String
     sColNT = "Node type Produit (LRU/SRU" & ChrW(&H2026) & ")_PRODUIT"
 
     Dim d As Object
     Set d = CreateObject("Scripting.Dictionary")
     d("MotifNonApplicabilite_PRODUIT") = sMotifNA
-    d("Motif_NonApplicabilitePreventif_PRODUIT") = sMotifPrev
     d(sColNT) = sNodeType
 
     Dim champs As Variant
@@ -633,7 +629,6 @@ Private Sub VerifierNbObl_Produit(ByVal sMotifNA As String, ByVal sMotifPrev As 
         "Fournisseur_PRODUIT", _
         "Reference fournisseur_PRODUIT", _
         "MotifNonApplicabilite_PRODUIT", _
-        "Motif_NonApplicabilitePreventif_PRODUIT", _
         "Drawing number", _
         "MTBF intrinseque Produit (h) issu de la datasheet _PRODUIT", _
         "Duree de vie generique Produit HARDWARE (annee)_PRODUIT", _
@@ -645,7 +640,7 @@ Private Sub VerifierNbObl_Produit(ByVal sMotifNA As String, ByVal sMotifPrev As 
         "Lead time SPARE catalogue (jours) a date_PRODUIT", _
         "Prix REPAIR catalogue a date_PRODUIT", _
         "Dates de validite des prix REPAIR connus sur Projet (ASL)_PRODUIT", _
-        "Lead time REPAIR (jours) manuel_PRODUIT")
+        "Lead time REPAIR catalogue (jours) a date_PRODUIT")
 
     Dim nb As Long, i As Long
     nb = 0

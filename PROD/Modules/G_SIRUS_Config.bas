@@ -23,7 +23,7 @@ Public Const SIRUS_CONFIG_LISTOBJ  As String = "tblSIRUSConfig"
 ' O1 de SIRUS_Config par SIRUS_VerifierConfigAJour : si different,
 ' force le rebuild automatique (au prochain Ctrl+W). Permet d eviter
 ' que les ingenieurs ASL aient un config obsolete apres une maj du .xlam.
-Public Const SIRUS_CONFIG_VERSION  As String = "2026-12-23-v8"
+Public Const SIRUS_CONFIG_VERSION  As String = "2026-12-23-v9"
 
 ' Noms de table (valeurs de la colonne "Table" du config)
 Public Const SIRUS_TBL_PRODUIT     As String = "Produit"
@@ -218,32 +218,37 @@ End Sub
 ' Conditionnels : MTBF intrinseque / Motif NA (au moins un des deux),
 ' Prix/Date validite Spare et Repair selon Node Type et presence prix manuel.
 Private Sub PeuplerProduit(lo As ListObject)
-    ' Refonte 2026-07-07 : MeQ v0.2 sur 19 champs obligatoires. Logique
-    ' factorisee dans G_SIRUS_Regles.EstObligatoire_Produit :
-    '   - Base (3 champs) : DTR / Designation / Node type - toujours obligatoires
-    '   - MotifNonApplicabilite = "NA" : rien d'autre n'est obligatoire (3 total)
-    '   - Sinon (Motif = "OK") : les 16 autres sont obligatoires, avec 3 exemptions
-    '     independantes qui se composent :
-    '     * DVL HARDWARE oblig ssi MotifPreventif in {HARD, BOTH}
-    '     * DVL SOFTWARE oblig ssi MotifPreventif in {SOFT, BOTH}
-    '     * Les 3 champs REPAIR (Prix / Dates / Lead time) oblig ssi
-    '       NodeType not in {LRUNR, SRUNR} (regle non-reparable)
+    ' ColonneBdD = vrais noms BdD de la feuille Produit.
     '
-    ' Note prix / leadtime : les 7 champs SPARE + REPAIR sont maintenant stockes
-    ' cote BdD dans la table Produit_HistoPrix (feuille Produit_SnapShotPrix),
-    ' pas dans Produit$. Le config garde les ColonneBdD historiques comme
-    ' "champs virtuels" : le MeQ / la feuille SIRUS mergent la valeur SnapShotPrix
-    ' la plus recente (par Date Source, Prix non nul) dans le row Produit
-    ' avant lecture (cf. G_SIRUS_PBS et G_SIRUS_Analyse).
+    ' Matrice MeQ Produit v0.3 (validee Thomas 2026-12-23) - 18 champs suivis,
+    ' regles conditionnelles dans G_SIRUS_Regles.EstObligatoire_Produit :
+    '   - 12 champs toujours obligatoires : DTR, Designation, Node type,
+    '     Fournisseur, Reference fournisseur, Motif NA, Drawing number,
+    '     Reference MUL maintenance, 4 champs SPARE (Prix / Dates / MoQ / Lead time).
+    '   - 3 champs REPAIR (Prix / Dates / Lead time) : obligatoires sauf si le
+    '     Node type contient "NR" (produit non reparable).
+    '   - MTBF intrinseque + DVL HARD + DVL SOFT : pilotes par le Motif NA
+    '       OK FULL          -> MTBF + DVL HARD + DVL SOFT
+    '       MTBF + DVL HARD  -> MTBF + DVL HARD
+    '       MTBF + DVL SOFT  -> MTBF + DVL SOFT
+    '       MTBF             -> MTBF
+    '       NA               -> aucun des trois
+    '       vide / inconnu   -> les trois
+    '   - Motif NA Preventif : sorti du calcul (Obligatoire = Non).
     '
-    ' Les 6 champs hors des 19 (Famille Generique, Ref RAM Report, Ref datasheet,
-    ' Ref MUL installation/software/interface) restent presents Obligatoire=Non
-    ' pour permettre a l ingenieur de les renseigner en Creation / Modification.
+    ' Prix / lead time : les 7 champs SPARE + REPAIR sont stockes dans la
+    ' feuille Produit_SnapShotPrix, mais renvoyes par formule dans les colonnes
+    ' de la feuille Produit (dernier prix a date). Source = "SnapShotPrix"
+    ' conservee pour les feuilles SIRUS ; la ListView Generation les lit
+    ' directement dans Produit$ (cf. G_SIRUS_PBS.ChargerRowsTableBdD_Optim).
+    '
+    ' Les champs hors des 18 restent presents en Obligatoire = Non pour
+    ' permettre a l'ingenieur de les renseigner en Creation / Modification.
 
     ' --- Champs hors 19 (info libre, non comptes dans MeQ) ---
     Call AjouterChamp(lo, "Produit", "Famille Generique", "Famille generique_PRODUIT", 10, "Texte", "", "Non", "", "Saisie", "", 1, "", "Hors 19 champs MeQ. Saisie libre.")
 
-    ' --- Base : 3 champs toujours obligatoires (meme si MotifNA=NA) ---
+    ' --- Champs toujours obligatoires ---
     Call AjouterChamp(lo, "Produit", "DTR", "DTR", 20, "Texte", "", "Oui", "", "Saisie", "", 3, "", "Identifiant unique du produit (cle).")
 
     Call AjouterChamp(lo, "Produit", "Designation", "Designation_PRODUIT", 30, "Texte", "", "Oui", "", "Saisie", "", 2, "", "Renomme 2026-07-07 : ancien nom BdD 'Designation manuelle_PRODUIT'.")
@@ -253,45 +258,42 @@ Private Sub PeuplerProduit(lo As ListObject)
     ' --- Hors 19 ---
     Call AjouterChamp(lo, "Produit", "Ref RAM Report", "Reference RAM report produit dans AEC_PRODUIT", 50, "Texte", "", "Non", "", "Saisie", "", 1, "", "Hors 19 champs MeQ. Saisie libre.")
 
-    ' --- Champs metier oblig si MotifNA != NA (13 champs) ---
-    Call AjouterChamp(lo, "Produit", "Fournisseur", "Fournisseur_PRODUIT", 60, "Texte", "", "Conditionnel", "Obligatoire si MotifNA != NA", "Saisie", "", 1, "", "")
+    ' --- Champs metier (toujours obligatoires sauf MTBF : selon Motif NA) ---
+    Call AjouterChamp(lo, "Produit", "Fournisseur", "Fournisseur_PRODUIT", 60, "Texte", "", "Oui", "", "Saisie", "", 1, "", "")
 
-    Call AjouterChamp(lo, "Produit", "Reference fournisseur", "Reference fournisseur_PRODUIT", 70, "Texte", "", "Conditionnel", "Obligatoire si MotifNA != NA", "Saisie", "", 1, "", "")
+    Call AjouterChamp(lo, "Produit", "Reference fournisseur", "Reference fournisseur_PRODUIT", 70, "Texte", "", "Oui", "", "Saisie", "", 1, "", "")
 
-    Call AjouterChamp(lo, "Produit", "Motif NA", "MotifNonApplicabilite_PRODUIT", 80, "Liste", "MotifNA", "Conditionnel", "Obligatoire si MotifNA != NA", "Saisie", "", 2, "", "Valeurs : OK ou NA. Si NA -> seuls DTR/Designation/NodeType sont obligatoires (3 champs). Si OK -> jusqu'a 19 champs obligatoires selon MotifNAPrev et NodeType.")
+    Call AjouterChamp(lo, "Produit", "Motif NA", "MotifNonApplicabilite_PRODUIT", 80, "Liste", "MotifNA", "Oui", "", "Saisie", "", 2, "", "Valeurs : OK FULL / MTBF + DVL HARD / MTBF + DVL SOFT / MTBF / NA. Pilote l'obligation du MTBF intrinseque et des 2 DVL.")
 
-    Call AjouterChamp(lo, "Produit", "Motif NA Preventif", "Motif_NonApplicabilitePreventif_PRODUIT", 85, "Liste", "MotifNAPreventif", "Conditionnel", "Obligatoire si MotifNA != NA", "Saisie", "", 1, "", "Valeurs : HARD / SOFT / BOTH / NA. Determine l'obligation des 2 DVL. Nom BdD avec underscore apres Motif.")
+    Call AjouterChamp(lo, "Produit", "Motif NA Preventif", "Motif_NonApplicabilitePreventif_PRODUIT", 85, "Liste", "MotifNAPreventif", "Non", "", "Saisie", "", 0, "", "Sorti du calcul MeQ le 2026-12-23 (le Motif NA pilote desormais les DVL). Nom BdD avec underscore apres Motif.")
 
-    Call AjouterChamp(lo, "Produit", "Drawing Number", "Drawing number", 90, "Texte", "", "Conditionnel", "Obligatoire si MotifNA != NA", "Saisie", "", 1, "", "Nom BdD sans suffixe _PRODUIT.")
+    Call AjouterChamp(lo, "Produit", "Drawing Number", "Drawing number", 90, "Texte", "", "Oui", "", "Saisie", "", 1, "", "Nom BdD sans suffixe _PRODUIT.")
 
-    Call AjouterChamp(lo, "Produit", "MTBF intrinseque (h)", "MTBF intrinseque Produit (h) issu de la datasheet _PRODUIT", 100, "Nombre", "", "Conditionnel", "Obligatoire si MotifNA != NA", "Saisie", "", 2, "", "Note : espace avant _PRODUIT dans le nom BdD.")
+    Call AjouterChamp(lo, "Produit", "MTBF intrinseque (h)", "MTBF intrinseque Produit (h) issu de la datasheet _PRODUIT", 100, "Nombre", "", "Conditionnel", "Sauf si Motif NA = NA", "Saisie", "", 2, "", "Note : espace avant _PRODUIT dans le nom BdD.")
 
-    ' --- 2 DVL conditionnees par MotifNAPreventif ---
-    Call AjouterChamp(lo, "Produit", "DVL HARD generique", "Duree de vie generique Produit HARDWARE (annee)_PRODUIT", 110, "Nombre", "", "Conditionnel", "Obligatoire si MotifNAPrev in HARD/BOTH", "Saisie", "", 1, "", "Duree de vie limitee HARDWARE. Non oblig si MotifNAPrev = SOFT ou NA.")
+    ' --- 2 DVL conditionnees par le Motif NA ---
+    Call AjouterChamp(lo, "Produit", "DVL HARD generique", "Duree de vie generique Produit HARDWARE (annee)_PRODUIT", 110, "Nombre", "", "Conditionnel", "Motif NA = OK FULL ou MTBF + DVL HARD (ou vide)", "Saisie", "", 1, "", "Duree de vie limitee HARDWARE.")
 
-    Call AjouterChamp(lo, "Produit", "DVL SOFT generique", "Duree de vie generique Produit (annee) SOFTWARE _PRODUIT", 120, "Nombre", "", "Conditionnel", "Obligatoire si MotifNAPrev in SOFT/BOTH", "Saisie", "", 1, "", "Duree de vie limitee SOFTWARE. Non oblig si MotifNAPrev = HARD ou NA.")
+    Call AjouterChamp(lo, "Produit", "DVL SOFT generique", "Duree de vie generique Produit (annee) SOFTWARE _PRODUIT", 120, "Nombre", "", "Conditionnel", "Motif NA = OK FULL ou MTBF + DVL SOFT (ou vide)", "Saisie", "", 1, "", "Duree de vie limitee SOFTWARE.")
 
-    ' --- Bloc SPARE (4 champs virtuels alimentes depuis Produit_HistoPrix) ---
-    ' Source = "SnapShotPrix" : skippes du SELECT Produit$ (evite ACE errors)
-    ' mais inclus dans le calcul MeQ (CalculerMeQDTR_Optim ne skip que Auto/Herite).
-    Call AjouterChamp(lo, "Produit", "Prix Spare a date", "Prix SPARE catalogue a date_PRODUIT", 130, "Nombre", "", "Conditionnel", "Obligatoire si MotifNA != NA", "SnapShotPrix", "", 1, "", "Source : Produit_HistoPrix Type='Spare', derniere Date Source, Prix non nul.")
+    ' --- Bloc SPARE (4 champs toujours obligatoires, lus dans Produit$) ---
+    Call AjouterChamp(lo, "Produit", "Prix Spare a date", "Prix SPARE catalogue a date_PRODUIT", 130, "Nombre", "", "Oui", "", "SnapShotPrix", "", 1, "", "Colonne Produit alimentee par formule depuis Produit_SnapShotPrix (dernier prix a date).")
 
-    Call AjouterChamp(lo, "Produit", "Dates validite Spare", "Dates de validite des prix SPARE connus sur Projet (ASL)_PRODUIT", 140, "Texte", "", "Conditionnel", "Obligatoire si MotifNA != NA", "SnapShotPrix", "", 1, "", "Source : Produit_HistoPrix.Ref Catalogue (Type=Spare).")
+    Call AjouterChamp(lo, "Produit", "Dates validite Spare", "Dates de validite des prix SPARE connus sur Projet (ASL)_PRODUIT", 140, "Texte", "", "Oui", "", "SnapShotPrix", "", 1, "", "Colonne Produit alimentee par formule depuis Produit_SnapShotPrix.")
 
-    Call AjouterChamp(lo, "Produit", "MoQ Spare", "MoQ spare catalogue_PRODUIT", 150, "Nombre", "", "Conditionnel", "Obligatoire si MotifNA != NA", "SnapShotPrix", "", 1, "", "Source : Produit_HistoPrix.MoQ (Type=Spare).")
+    Call AjouterChamp(lo, "Produit", "MoQ Spare", "MoQ spare catalogue_PRODUIT", 150, "Nombre", "", "Oui", "", "SnapShotPrix", "", 1, "", "Colonne Produit alimentee par formule depuis Produit_SnapShotPrix.")
 
-    Call AjouterChamp(lo, "Produit", "Lead Time Spare", "Lead time SPARE catalogue (jours) a date_PRODUIT", 160, "Nombre", "", "Conditionnel", "Obligatoire si MotifNA != NA", "SnapShotPrix", "", 1, "", "Source : Produit_HistoPrix.LeadTime (Type=Spare). Renomme (ex 'Lead time SPARE (jours) manuel_PRODUIT').")
+    Call AjouterChamp(lo, "Produit", "Lead Time Spare", "Lead time SPARE catalogue (jours) a date_PRODUIT", 160, "Nombre", "", "Oui", "", "SnapShotPrix", "", 1, "", "Colonne Produit alimentee par formule depuis Produit_SnapShotPrix.")
 
-    ' --- Bloc REPAIR (3 champs virtuels alimentes depuis Produit_HistoPrix) ---
-    ' Non obligatoires si Node Type in {LRUNR, SRUNR} (regle non-reparable).
-    Call AjouterChamp(lo, "Produit", "Prix Repair a date", "Prix REPAIR catalogue a date_PRODUIT", 170, "Nombre", "", "Conditionnel", "Obligatoire si MotifNA != NA ET NodeType not in LRUNR/SRUNR", "SnapShotPrix", "", 1, "", "Source : Produit_HistoPrix Type='Repair'.")
+    ' --- Bloc REPAIR (3 champs, non obligatoires si Node type contient NR) ---
+    Call AjouterChamp(lo, "Produit", "Prix Repair a date", "Prix REPAIR catalogue a date_PRODUIT", 170, "Nombre", "", "Conditionnel", "Sauf si Node type contient NR", "SnapShotPrix", "", 1, "", "Colonne Produit alimentee par formule depuis Produit_SnapShotPrix.")
 
-    Call AjouterChamp(lo, "Produit", "Dates validite Repair", "Dates de validite des prix REPAIR connus sur Projet (ASL)_PRODUIT", 180, "Texte", "", "Conditionnel", "Obligatoire si MotifNA != NA ET NodeType not in LRUNR/SRUNR", "SnapShotPrix", "", 1, "", "Source : Produit_HistoPrix.Ref Catalogue (Type=Repair).")
+    Call AjouterChamp(lo, "Produit", "Dates validite Repair", "Dates de validite des prix REPAIR connus sur Projet (ASL)_PRODUIT", 180, "Texte", "", "Conditionnel", "Sauf si Node type contient NR", "SnapShotPrix", "", 1, "", "Nom BdD de 65 caracteres : tronque a 64 par ACE (gere par ChargerRowsTableBdD_Optim).")
 
-    Call AjouterChamp(lo, "Produit", "Lead Time Repair", "Lead time REPAIR (jours) manuel_PRODUIT", 190, "Nombre", "", "Conditionnel", "Obligatoire si MotifNA != NA ET NodeType not in LRUNR/SRUNR", "SnapShotPrix", "", 1, "", "Source : Produit_HistoPrix.LeadTime (Type=Repair).")
+    Call AjouterChamp(lo, "Produit", "Lead Time Repair", "Lead time REPAIR catalogue (jours) a date_PRODUIT", 190, "Nombre", "", "Conditionnel", "Sauf si Node type contient NR", "SnapShotPrix", "", 1, "", "Renomme 2026-12-23 (ex 'Lead time REPAIR (jours) manuel_PRODUIT').")
 
-    ' --- Ref MUL maintenance : oblig si MotifNA != NA (dans les 19) ---
-    Call AjouterChamp(lo, "Produit", "Reference MUL maintenance", "Reference MUL maintenance_PRODUIT", 200, "Texte", "", "Conditionnel", "Obligatoire si MotifNA != NA", "Saisie", "", 1, "", "")
+    ' --- Ref MUL maintenance : toujours obligatoire ---
+    Call AjouterChamp(lo, "Produit", "Reference MUL maintenance", "Reference MUL maintenance_PRODUIT", 200, "Texte", "", "Oui", "", "Saisie", "", 1, "", "")
 
     ' --- Champs hors 19 (info libre) ---
     Call AjouterChamp(lo, "Produit", "Reference datasheet", "References datasheet_PRODUIT", 210, "Texte", "", "Non", "", "Saisie", "", 1, "", "Hors 19 champs MeQ. Saisie libre.")

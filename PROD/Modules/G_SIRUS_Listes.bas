@@ -59,7 +59,7 @@ Public Function SIRUS_GetListe(ByVal sNomListe As String) As Variant
             SIRUS_GetListe = Array("3", "3/3+", "3+")
 
         Case SIRUS_LIST_MOTIFNA
-            SIRUS_GetListe = Array("NA", "NA MECA", "NA KIT")
+            SIRUS_GetListe = Array("OK FULL", "MTBF + DVL HARD", "MTBF + DVL SOFT", "MTBF", "NA")
 
         Case Else
             Debug.Print "SIRUS_GetListe : nom de liste inconnu '" & sNomListe & "'."
