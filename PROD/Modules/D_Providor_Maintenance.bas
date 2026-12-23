@@ -490,6 +490,9 @@ Private Sub InsererLigneHARD(ByVal index As Integer, ByRef Source As Variant, By
         .Cells(dlPM, pm_col.PrevMaintType) = "Progr"
         .Cells(dlPM, pm_col.FrequencyUnit) = "Y"
         .Cells(dlPM, pm_col.SkillQty) = 1
+        ' Maintenance level : derive du Node Type de la ligne PBS (meme regle que BS/CM).
+        ' Ligne SOFT = meme niveau que la ligne HARD du meme DTR.
+        .Cells(dlPM, pm_col.MaintenanceLevel) = NodeTypeToLevel(NzStr(tNodeType(index, 1)))
         
         ' Infos HARD
         .Cells(dlPM, pm_col.TaskDescription) = "REPLACE " & tDES_MEF(index, 1)
@@ -522,6 +525,9 @@ Private Sub InsererLigneSOFT(ByVal index As Integer, ByRef Source As Variant, By
         .Cells(dlPM, pm_col.PrevMaintType) = "Progr"
         .Cells(dlPM, pm_col.FrequencyUnit) = "Y"
         .Cells(dlPM, pm_col.SkillQty) = 1
+        ' Maintenance level : derive du Node Type de la ligne PBS (meme regle que BS/CM).
+        ' Ligne SOFT = meme niveau que la ligne HARD du meme DTR.
+        .Cells(dlPM, pm_col.MaintenanceLevel) = NodeTypeToLevel(NzStr(tNodeType(index, 1)))
         
         ' Infos SOFT
         .Cells(dlPM, pm_col.TaskDescription) = "SOFTWARE UPLOAD " & tDES_MEF(index, 1)

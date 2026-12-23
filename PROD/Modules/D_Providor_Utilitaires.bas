@@ -127,6 +127,7 @@ Public Sub InitialiserCadrageColonnes()
         pm_col.PeriodicCancelledOcc = .rows(lignetetePM).Find(What:="Periodic Cancelled occurences", LookIn:=xlValues, lookat:=xlWhole).Column
         pm_col.TaskTime = .rows(lignetetePM).Find(What:="Task time (in hours)", LookIn:=xlValues, lookat:=xlWhole).Column
         pm_col.TimeSource = .rows(lignetetePM).Find(What:="Procedure N°", LookIn:=xlValues, lookat:=xlWhole).Column
+        pm_col.MaintenanceLevel = .rows(lignetetePM).Find(What:="Maintenance level", LookIn:=xlValues, lookat:=xlWhole).Column
         pm_col.SkillName = .rows(lignetetePM).Find(What:="Skill name", LookIn:=xlValues, lookat:=xlWhole).Column
         pm_col.SkillQty = .rows(lignetetePM).Find(What:="Qty", LookIn:=xlValues, lookat:=xlWhole).Column
         pm_col.MaterialName = .rows(lignetetePM).Find(What:="Material name", LookIn:=xlValues, lookat:=xlWhole).Column

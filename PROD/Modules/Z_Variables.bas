@@ -628,6 +628,7 @@ Public Type pm_col
     PeriodicCancelledOcc As Integer
     TaskTime As Integer
     TimeSource As Integer
+    MaintenanceLevel As Integer
     SkillName As Integer
     SkillQty As Integer
     MaterialName As Integer
