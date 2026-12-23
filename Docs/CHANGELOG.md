@@ -8,9 +8,9 @@ Format : `[Date] — Auteur — Périmètre`, puis liste des changements par mod
 
 ## 2026-12-23 (suite) — SIRUS : revue des critères MeQ de la ListView Generation, table par table
 
-Session focus : Thomas revoit les pourcentages affichés dans la `ListView_Generation` à l'ouverture d'ECOSLI. Revue table par table dans l'ordre des colonnes : ATM-Info (confirmée sans changement), ATM-Tâche (refonte ci-dessous), puis EMMST et Produit (à venir).
+Session focus : Thomas revoit les pourcentages affichés dans la `ListView_Generation` à l'ouverture d'ECOSLI. Revue table par table dans l'ordre des colonnes : ATM-Info (confirmée sans changement), ATM-Tâche (refonte ci-dessous, validée en VBE par Thomas : 18 tests OK, 0 colonne absente), EMMST (refonte ci-dessous), puis Produit (à venir).
 
-Commits : `d7cab3f`.
+Commits : `d7cab3f`, `b94da35`.
 
 **Point de rollback** : `8ba2eab` (dernier commit avant la revue MeQ).
 
@@ -64,6 +64,40 @@ Doc : `Docs/SIRUS_REGLES.md` complété (sections Table InfoATM, Table TachesATM
 3. Lancer `Test_DiagnostiquerEcartsConfig_Toutes` : TachesATM doit remonter 0 colonne absente (valide les 3 nouveaux noms de colonnes en BdD TRAVAIL).
 4. Ouvrir ECOSLI (Ctrl+W) sur un projet : le config doit se reconstruire (version v7), puis comparer la colonne ATM-Tâche à la main sur 2 ou 3 DTR, dont un SRU avec tâches 2-1 / 5-1 et un DTR avec une tâche « To be completed by integrator ».
 5. Non-régression : colonnes ATM-Info, EMMST et Produit inchangées.
+
+### Commit `b94da35` — Matrice MeQ EMMST (tous champs obligatoires + 5 conditionnels)
+
+Avant : 9 champs comptés (DTR + 8 dimensions), aucune condition. Demande de Thomas : tous les champs obligatoires, avec des conditions sur la péremption et sur les commentaires liés aux précautions.
+
+`G_SIRUS_Config.bas` (`PeuplerEMMST`) :
+- 26 champs de saisie passent de `Non` à `Oui` (poids 0 → 1) : conditionnement, marquage, manutention, stockage (dont les 9 coches), transport, commentaires emballage et marquage.
+- 5 champs passent en `Conditionnel` : `DatePeremption_EMMST`, `DureePeremption_EMMST`, `CommentaireManutention_EMMST`, `CommentaireStockage_EMMST`, `CommentaireTransport_EMMST`.
+- 2 champs ajoutés : `MotifNAPeremptible_EMMST` (champ pilote, `Non`) et `PrecautionTransport_EMMST` (`Oui`, absent du config jusque-là alors qu'il pilote le commentaire transport).
+- Total : 36 toujours obligatoires + 5 conditionnels. Conséquence : 2 colonnes de plus dans les feuilles `SIRUS_EMMST_*`.
+- `SIRUS_CONFIG_VERSION` : `2026-12-23-v7` → `2026-12-23-v8`.
+
+`G_SIRUS_Regles.bas` :
+- `SIRUS_RegleObligatoire` route la table EMMST vers la nouvelle `EstObligatoire_EMMST`.
+- **`EstObligatoire_EMMST`** (Private) : date et durée de péremption obligatoires sauf si `MotifNAPeremptible_EMMST` = `NA` ; chaque commentaire (manutention, stockage, transport) obligatoire seulement si la précaution correspondante est cochée.
+- **`EstCoche`** (Private) : accepte `-1`, `1`, `True`, `VRAI`, `TRUE`, `OUI`.
+- Test : `Test_Regle_EMMST_MatriceMeQ` (9 vérifications), ajouté à `Test_Regle_Toutes`.
+
+Interprétations à valider par Thomas :
+- La consigne écrite « PrecautionTransport = -1 → CommentaireStockage obligatoire » a été lue comme une coquille : c'est `CommentaireTransport_EMMST` qui devient obligatoire.
+- Commentaire emballage et Commentaire marquage n'ont pas de précaution associée : ils sont toujours obligatoires.
+- Une coche à `0` compte comme remplie : les 9 coches de stockage ne font baisser le pourcentage que si elles sont vides en BdD.
+- `PrescriptionTransport_EMMST` et les champs en anglais restent hors config, donc non comptés.
+- Le nom `MotifNAPeremptible_EMMST` n'a pas pu être vérifié (absent du référentiel local `Champs_BDD.xlsx` de juin 2026) : à confirmer par `Test_DiagnostiquerEcartsConfig_Toutes`.
+
+Doc : `Docs/SIRUS_REGLES.md` complété (section Table EMMST).
+
+### À tester en VBE (EMMST)
+
+1. Pull du commit `b94da35`. Ré-importer `G_SIRUS_Regles.bas` et `G_SIRUS_Config.bas`. Débogage → Compiler.
+2. Lancer `Test_Regle_EMMST_MatriceMeQ` : les 9 lignes doivent afficher `[OK]`.
+3. Lancer `Test_DiagnostiquerEcartsConfig_Toutes` : EMMST doit remonter 0 colonne absente (valide `MotifNAPeremptible_EMMST` et `PrecautionTransport_EMMST`).
+4. Ouvrir ECOSLI (Ctrl+W) : le config se reconstruit (v8). Contrôler la colonne EMMST sur 2 ou 3 DTR, dont un avec `MotifNAPeremptible` = `NA` et un avec une précaution cochée sans commentaire.
+5. Non-régression : colonnes ATM-Info, ATM-Tâche et Produit inchangées.
 
 ---
 

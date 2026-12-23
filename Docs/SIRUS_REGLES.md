@@ -327,9 +327,41 @@ La table `Taches_ATM` ne contient pas le Node type. `G_SIRUS_PBS.CalculerMeQDTR_
 
 ---
 
+## Table EMMST
+
+Matrice MeQ validée par Thomas le 2026-12-23 : **tous les champs de saisie sont obligatoires**, avec 5 conditionnels. Règles dans `G_SIRUS_Regles.EstObligatoire_EMMST`. Test : `Test_Regle_EMMST_MatriceMeQ`.
+
+### Champs toujours obligatoires (`Obligatoire = "Oui"`) — 36
+
+DTR, 4 dimensions à nu, 4 dimensions conditionné, Unité de conditionnement, Réutilisable, Étiquette emballage, Marquage équipement, Manutention équipement, Outillage spécifique manutention, Précaution manutention, Type d'outil, Position stockage, les 9 coches de stockage (Extérieur, Sous abri, Air libre, Hors poussière, Hors eau, Intérieur, Chaud, Froid, Hors lumière), Gerbable, Moyen de stockage, Précaution stockage, Maintenance stockage, Moyen de transport, Outillage spécifique transport, Précaution transport, Commentaire emballage, Commentaire marquage.
+
+Une coche stockée à `0` (non cochée) compte comme remplie ; seule une valeur vide compte comme manquante.
+
+### Champs conditionnels — 5
+
+| ColonneBdD | Obligatoire si |
+|---|---|
+| `DatePeremption_EMMST` | `MotifNAPeremptible_EMMST` ≠ `NA` (donc obligatoire si vide) |
+| `DureePeremption_EMMST` | `MotifNAPeremptible_EMMST` ≠ `NA` |
+| `CommentaireManutention_EMMST` | `PrecautionManutention_EMMST` cochée (`-1`) |
+| `CommentaireStockage_EMMST` | `PrecautionStockage_EMMST` cochée (`-1`) |
+| `CommentaireTransport_EMMST` | `PrecautionTransport_EMMST` cochée (`-1`) |
+
+### Champs non comptés
+
+- `MotifNAPeremptible_EMMST` : champ pilote, jamais obligatoire lui-même (ajouté au config le 2026-12-23).
+- `Version_EMMST` : `Auto`.
+- Hors config SIRUS : `PrescriptionTransport_EMMST` et les champs en anglais (`…EN_EMMST`).
+
+### Coche
+
+`EstCoche` accepte `-1`, `1`, `True`, `VRAI`, `TRUE`, `OUI` : la valeur arrive en Boolean, en nombre ou en texte selon la source (ADO ou cellule Excel).
+
+---
+
 ## Tables non encore documentées
 
-Les règles des tables EMMST et ProjetSLI sont dans `G_SIRUS_Regles.bas` (Phase 2 MVP — 10 règles) et `G_SIRUS_Config.bas` (`Peupler*`). À documenter ici au fur et à mesure de l'enrichissement (cf. roadmap Phase 2.1).
+Les règles de la table ProjetSLI sont dans `G_SIRUS_Regles.bas` (Phase 2 MVP — 10 règles) et `G_SIRUS_Config.bas` (`Peupler*`). À documenter ici au fur et à mesure de l'enrichissement (cf. roadmap Phase 2.1).
 
 ---
 
