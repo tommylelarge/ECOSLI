@@ -301,7 +301,13 @@ Private Sub GenererFichesEMMST(ByRef Template As Workbook, ByVal chemin As Strin
     Dim Template_EMMST As Worksheet
     Dim TabIndex As ListObject
     Dim i As Integer
-    
+    Dim dictFiches As Object      ' cle DTR -> ligne PBS de la 1re occurrence
+    Dim dictFeuilles As Object    ' cle DTR -> feuille EMMST deja generee
+    Dim cle As String
+
+    Set dictFiches = CreateObject("Scripting.Dictionary")
+    Set dictFeuilles = CreateObject("Scripting.Dictionary")
+
     ' Identifier feuilles selon langue
     If langue = "FR" Then
         Set index = Template.Worksheets("Sommaire")
@@ -328,9 +334,26 @@ Private Sub GenererFichesEMMST(ByRef Template As Workbook, ByVal chemin As Strin
             GoTo NextDTR
         End If
         
+        ' Une seule fiche par DTR : si le DTR a deja sa fiche, la ligne du
+        ' sommaire reprend le statut et pointe vers la fiche existante.
+        cle = CleDedoublonnage_EMMST(tDTR(i, 1))
+        If LenB(cle) > 0 Then
+            If dictFiches.Exists(cle) Then
+                index.Cells(i + 5, 6) = index.Cells(dictFiches(cle) + 5, 6).Value
+                Call CreerLienHypertexteEMMST(index, i, dictFeuilles(cle))
+                GoTo NextDTR
+            End If
+        End If
+
         ' Generer fiche EMMST pour ce DTR
         Call GenererFicheEMMST(Template, index, Template_EMMST, i)
-        
+
+        ' Memoriser la fiche creee (copiee en derniere position du classeur)
+        If LenB(cle) > 0 Then
+            dictFiches(cle) = i
+            Set dictFeuilles(cle) = Template.Worksheets(Template.Worksheets.count)
+        End If
+
 NextDTR:
         ' Barre de progression
         Call barprogress(i, UBound(tDTR))
@@ -339,6 +362,43 @@ NextDTR:
     ' Finaliser
     Call RemplirCouvertureEMMST(CoverPage)
     
+End Sub
+
+' =========================================================================
+' FONCTION: CleDedoublonnage_EMMST
+' Cle utilisee pour ne generer qu'une seule fiche EMMST par DTR.
+'
+' Entree : valeur de la colonne DTR de la PBS.
+' Sortie : DTR en majuscules sans espaces autour, ou "" si la ligne ne doit
+'          pas etre dedoublonnee : DTR vide ou contenant "TBD" (plusieurs
+'          equipements differents partagent ce DTR provisoire, chacun garde
+'          sa fiche).
+' =========================================================================
+Private Function CleDedoublonnage_EMMST(ByVal vDTR As Variant) As String
+    Dim sDTR As String
+
+    CleDedoublonnage_EMMST = ""
+    If IsError(vDTR) Then Exit Function
+
+    sDTR = UCase$(Trim$(vDTR & ""))
+    If LenB(sDTR) = 0 Then Exit Function
+    If InStr(1, sDTR, "TBD", vbBinaryCompare) > 0 Then Exit Function
+
+    CleDedoublonnage_EMMST = sDTR
+End Function
+
+' =========================================================================
+' SUB: Test_CleDedoublonnage_EMMST
+' Tests unitaires de CleDedoublonnage_EMMST (fenetre Execution).
+' =========================================================================
+Public Sub Test_CleDedoublonnage_EMMST()
+    Debug.Print IIf(CleDedoublonnage_EMMST("DTR0000222700") = "DTR0000222700", "[OK] ", "[KO] ") & "DTR standard"
+    Debug.Print IIf(CleDedoublonnage_EMMST(" dtr0000222700 ") = "DTR0000222700", "[OK] ", "[KO] ") & "Casse et espaces ignores"
+    Debug.Print IIf(CleDedoublonnage_EMMST(123456) = "123456", "[OK] ", "[KO] ") & "DTR numerique"
+    Debug.Print IIf(CleDedoublonnage_EMMST("") = "", "[OK] ", "[KO] ") & "DTR vide : pas de dedoublonnage"
+    Debug.Print IIf(CleDedoublonnage_EMMST(Empty) = "", "[OK] ", "[KO] ") & "Cellule vide : pas de dedoublonnage"
+    Debug.Print IIf(CleDedoublonnage_EMMST("TBD") = "", "[OK] ", "[KO] ") & "TBD : pas de dedoublonnage"
+    Debug.Print IIf(CleDedoublonnage_EMMST("tbd 2") = "", "[OK] ", "[KO] ") & "TBD avec suffixe : pas de dedoublonnage"
 End Sub
 
 ' =========================================================================
