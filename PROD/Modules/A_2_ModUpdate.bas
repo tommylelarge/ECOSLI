@@ -20,7 +20,7 @@ Private Sub Update_AddIn_Entry(Optional ByVal skipConfirm As Boolean = False)
     Set wsh = CreateObject("WScript.Shell")
 
     ' Chemin source SharePoint (fixe)
-    sourcePath = Environ("USERPROFILE") & "\Alstom\DIS Service VBN Pole ISR - Outils Métier ISR\01. BDD SLI\01_BDD_Consultation_Alstom\01_ECOSLI\ecosli.xlam"
+    sourcePath = Environ("USERPROFILE") & "\Alstom\DIS Service VBN Pole ISR - Outils Métier ISR\01. BDD SLI\03_OutilsExcel\01_ECOSLI_Prod\ECOSLI_Complement\ecosli.xlam"
 
     ' Verifier que le fichier source existe
     If Dir(sourcePath) = "" Then
@@ -252,7 +252,7 @@ Public Sub CheckForUpdatesOnStartup()
     End If
 
     ' Chemin du fichier source sur SharePoint
-    sourcePath = Environ("USERPROFILE") & "\Alstom\DIS Service VBN Pole ISR - Outils Métier ISR\01. BDD SLI\01_BDD_Consultation_Alstom\01_ECOSLI\ecosli.xlam"
+    sourcePath = Environ("USERPROFILE") & "\Alstom\DIS Service VBN Pole ISR - Outils Métier ISR\01. BDD SLI\03_OutilsExcel\01_ECOSLI_Prod\ECOSLI_Complement\ecosli.xlam"
 
     ' Verifier que le fichier source existe
     If Dir(sourcePath) = "" Then
