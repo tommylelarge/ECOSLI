@@ -102,7 +102,6 @@ Public Function Main_Extraction_Params(ByVal sFichier As String, _
     End If
 
     ' ETAPE 3 : Extraction selon livrable
-    On Error Resume Next
     UserForm.Lb_Nb_Ref.Caption = "Il existe " & nbFiches & " references 'DTR' possedant une fiche " & _
                                   sLivrable & " dans le document."
 

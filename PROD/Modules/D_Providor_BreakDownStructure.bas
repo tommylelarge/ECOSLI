@@ -25,7 +25,6 @@ Public Sub remplissage_BreakdownStructure()
     Dim addFamily As Boolean
     Dim NodeLevel As Integer
     
-    On Error Resume Next
     
     BS.Activate
     
@@ -117,7 +116,6 @@ Public Sub remplissage_MaterialList()
 ' 5. Remplissage prix (hiérarchie)
 ' 6. Gestion doublons
 
-    On Error Resume Next
     
     Application.ThisWorkbook.Activate
     
@@ -393,8 +391,7 @@ End Function
 Private Sub AddCommentML(ByVal ligne As Integer, ByVal texte As String)
 ' Ajoute un commentaire sur la cellule L (prix)
 
-    On Error Resume Next
-    ML.Cells(ligne, ml_col.Cost).AddComment
+    If ML.Cells(ligne, ml_col.Cost).Comment Is Nothing Then ML.Cells(ligne, ml_col.Cost).AddComment
     ML.Cells(ligne, ml_col.Cost).Comment.Visible = False
     ML.Cells(ligne, ml_col.Cost).Comment.Text Text:=texte
     

@@ -301,9 +301,7 @@ Private Function AttachExcelToTicket(ticketID As Long, _
     Set stream = Nothing
 
     ' -- 11. Supprimer le temporaire -------------------------
-    On Error Resume Next
-    Kill xlPath
-    On Error GoTo 0
+    Call SupprimerFichierSiExiste(xlPath)
 
     If uploadStatus = 200 Then
         AttachExcelToTicket = "PJ Excel OK a " & xlName & vbCrLf & _
@@ -602,9 +600,8 @@ Public Function SIRUS_ConstruirePJ(ByRef feuillesNoms As Variant, _
     ' Copier chaque feuille SIRUS_* depuis le projet
     For i = LBound(feuillesNoms) To UBound(feuillesNoms)
         Set ws = Nothing
-        On Error Resume Next
-        Set ws = wbProjet.Worksheets(CStr(feuillesNoms(i)))
-        On Error GoTo Sortie
+        Set ws = Nothing
+        If FeuilleExisteDansClasseur(wbProjet, CStr(feuillesNoms(i))) Then Set ws = wbProjet.Worksheets(CStr(feuillesNoms(i)))
         If Not ws Is Nothing Then
             ws.Copy After:=wbPJ.Worksheets(wbPJ.Worksheets.count)
         End If
@@ -625,7 +622,6 @@ Public Function SIRUS_ConstruirePJ(ByRef feuillesNoms As Variant, _
     Exit Function
 
 Sortie:
-    On Error Resume Next
     If Not wbPJ Is Nothing Then wbPJ.Close False
     Application.DisplayAlerts = True
     Application.ScreenUpdating = True
@@ -833,10 +829,11 @@ Sub GetFieldInternalNames()
     xhr.Send
     resp = xhr.responseText
 
-    On Error Resume Next
-    Set ws = ThisWorkbook.Sheets("Debug_Fields")
-    If ws Is Nothing Then Set ws = ThisWorkbook.Sheets.Add: ws.Name = "Debug_Fields"
-    On Error GoTo 0
+    If FeuilleExisteDansClasseur(ThisWorkbook, "Debug_Fields") Then
+        Set ws = ThisWorkbook.Sheets("Debug_Fields")
+    Else
+        Set ws = ThisWorkbook.Sheets.Add: ws.Name = "Debug_Fields"
+    End If
 
     ws.Cells.Clear
     ws.Cells(1, 1) = "Title": ws.Cells(1, 2) = "InternalName": ws.Cells(1, 3) = "TypeAsString"

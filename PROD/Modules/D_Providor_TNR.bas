@@ -257,9 +257,7 @@ End Sub
 ' UTILITAIRES
 ' =========================================================================
 Public Function PBS_Etalon_Count() As Long
-    On Error Resume Next
     PBS_Etalon_Count = UBound(PBS_Etalon) + 1
-    On Error GoTo 0
 End Function
 
 Public Sub Debug_AfficherEtalon()
@@ -285,7 +283,6 @@ Public Sub Debug_AfficherEtalon()
 End Sub
 Public Sub CollecterMetriquesTest(ByRef wb As Workbook)
 
-    On Error Resume Next
 
     With ResultatTest
         .Succes = True
@@ -310,7 +307,6 @@ Public Sub CollecterMetriquesTest(ByRef wb As Workbook)
         End If
     End With
 
-    On Error GoTo 0
 End Sub
 ' =========================================================================
 ' FONCTION: COMPTER LIGNES FEUILLE
@@ -321,14 +317,12 @@ Public Function CompterLignesFeuille(ByRef ws As Worksheet, _
                                       ByVal colRef As Long, _
                                       ByVal ligneDebut As Long) As Long
     Dim derniereLigne As Long
-    On Error Resume Next
     derniereLigne = ws.Cells(ws.rows.count, colRef).End(xlUp).row
     If derniereLigne < ligneDebut Then
         CompterLignesFeuille = 0
     Else
         CompterLignesFeuille = derniereLigne - ligneDebut + 1
     End If
-    On Error GoTo 0
 End Function
 Public Sub AfficherResultatsTest()
 
@@ -369,7 +363,6 @@ Public Sub NettoyerFichierTest(ByRef wb As Workbook)
 
     Dim cheminFichier As String
 
-    On Error Resume Next
 
     cheminFichier = wb.FullName
 
@@ -381,7 +374,6 @@ Public Sub NettoyerFichierTest(ByRef wb As Workbook)
         Kill cheminFichier
     End If
 
-    On Error GoTo 0
 
 End Sub
 

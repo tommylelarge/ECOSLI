@@ -568,7 +568,6 @@ End Function
 ' SIRUS_PhaseInit_v2 : a appeler dans UserForm_Initialize
 ' -------------------------------------------------------------------------
 Public Sub SIRUS_PhaseInit_v2()
-    On Error Resume Next
 
     ' Op par defaut : Creer
     UserForm.Opt_SIRUS_Creer.Value = True
@@ -586,22 +585,17 @@ Public Sub SIRUS_PhaseInit_v2()
 
     ' Combo Projet / TextBox DTR : etat par defaut (caches, basculement
     ' gere par SIRUS_MajZoneModifier lors du choix Modifier + Table).
-    On Error Resume Next
     UserForm.Lbl_SIRUS_Projet.Visible = False
     UserForm.Cmb_SIRUS_Projet.Visible = False
-    On Error GoTo 0
 
     ' Affichage progressif : Frame Analyse + Frame Envoi caches tant que
     ' l etape precedente n est pas faite.
-    On Error Resume Next
     UserForm.Frame_SIRUS_Analyse.Visible = False
     UserForm.Frame_SIRUS_Envoi.Visible = False
-    On Error GoTo 0
 
     ' Peupler la ComboBox Priorite (3 valeurs fixes) + style liste fermee
     ' (Style = 2 = fmStyleDropDownList : empeche la saisie libre, force
     ' la selection dans la liste).
-    On Error Resume Next
     With UserForm.Cmb_SIRUS_Priorite
         .Clear
         .Style = 2   ' fmStyleDropDownList
@@ -609,16 +603,13 @@ Public Sub SIRUS_PhaseInit_v2()
         .AddItem "Medium"
         .AddItem "Low"
     End With
-    On Error GoTo 0
 
     ' Scanner le classeur actif pour alimenter le combo des feuilles SIRUS
     ' (utile si feuilles deja generees dans la session). Si au moins une
     ' feuille trouvee, afficher la Frame Analyse pour permettre d analyser
     ' tout de suite sans regenerer.
     Call SIRUS_RafraichirComboFeuilles
-    On Error Resume Next
     UserForm.Frame_SIRUS_Analyse.Visible = (UserForm.Cmb_SIRUS_FeuilleAnalyse.ListCount > 0)
-    On Error GoTo 0
 
     ' ListView Resultats
     Call SIRUS_ConfigListViewResultats
@@ -629,7 +620,6 @@ Public Sub SIRUS_PhaseInit_v2()
     ' Vider le combo des feuilles d'analyse
     UserForm.Cmb_SIRUS_FeuilleAnalyse.Clear
 
-    On Error GoTo 0
 End Sub
 
 ' -------------------------------------------------------------------------
@@ -674,10 +664,8 @@ Public Sub SIRUS_Table_Change()
     bExtraction = UserForm.Opt_SIRUS_Extraction.Value
     sTable = CStr(UserForm.Cmb_SIRUS_Table.Value)
 
-    On Error Resume Next
     UserForm.Opt_SIRUS_V1.Visible = (bExtraction And sTable = "ATM")
     UserForm.Opt_SIRUS_V2.Visible = (bExtraction And sTable = "ATM")
-    On Error GoTo 0
 
     Call SIRUS_MajZoneModifier
 End Sub
@@ -697,14 +685,12 @@ Private Sub SIRUS_MajZoneModifier()
     sTable = CStr(UserForm.Cmb_SIRUS_Table.Value)
     bEstProjet = (sTable = "ProjetSLI" Or sTable = "ProjetASL")
 
-    On Error Resume Next
     ' Combo Projet visible si Modifier + table Projet*
     UserForm.Lbl_SIRUS_Projet.Visible = (bModifier And bEstProjet)
     UserForm.Cmb_SIRUS_Projet.Visible = (bModifier And bEstProjet)
     ' TextBox DTR : visible si Modifier ET table NON Projet*
     UserForm.Lbl_SIRUS_Cles.Visible = (bModifier And Not bEstProjet)
     UserForm.Txt_SIRUS_Cles.Visible = (bModifier And Not bEstProjet)
-    On Error GoTo 0
 
     ' Alimenter le combo Projet a la 1re utilisation
     If bModifier And bEstProjet Then
@@ -721,9 +707,7 @@ Private Sub SIRUS_AlimenterComboProjets()
     Dim arr As Variant
     Dim i As Long
 
-    On Error Resume Next
     If UserForm.Cmb_SIRUS_Projet.ListCount > 0 Then Exit Sub
-    On Error GoTo 0
 
     arr = RecupProjetsList()
     If IsEmpty(arr) Then Exit Sub
@@ -868,12 +852,10 @@ Public Sub SIRUS_UI_BtnGenererClick()
     ' Envoi visibles ensemble apres Generation. Le seuil MeQ ne gate plus
     ' la visibilite de l envoi (decision Thomas : on permet d envoyer
     ' tout le temps pour l instant ; le blocage MeQ reviendra plus tard).
-    On Error Resume Next
     UserForm.Frame_SIRUS_Analyse.Visible = True
     UserForm.Frame_SIRUS_Envoi.Visible = True
     UserForm.Btn_SIRUS_Envoyer.Enabled = True
     Call SIRUS_UI_PreRemplirEnvoi
-    On Error GoTo 0
 End Sub
 
 ' -------------------------------------------------------------------------
@@ -889,7 +871,6 @@ Public Sub SIRUS_RafraichirComboFeuilles()
     Dim i As Long
     Dim bExiste As Boolean
 
-    On Error Resume Next
     If ActiveWorkbook Is Nothing Then Exit Sub
     selActuelle = CStr(UserForm.Cmb_SIRUS_FeuilleAnalyse.Value)
 
@@ -918,7 +899,6 @@ Public Sub SIRUS_RafraichirComboFeuilles()
         Next i
         If Not bExiste And .ListCount > 0 Then .ListIndex = 0
     End With
-    On Error GoTo 0
 End Sub
 
 ' -------------------------------------------------------------------------
@@ -976,10 +956,8 @@ Public Sub SIRUS_UI_BtnAnalyserClick()
     Call SIRUS_RemplirListViewResultats(sFeuille)
 
     ' Frame Envoi visible (deja affichee depuis Generation), MAJ recap envoi.
-    On Error Resume Next
     UserForm.Frame_SIRUS_Envoi.Visible = True
     Call SIRUS_UI_PreRemplirEnvoi
-    On Error GoTo 0
 End Sub
 
 ' -------------------------------------------------------------------------
@@ -1001,9 +979,8 @@ Public Sub SIRUS_UI_BtnEditerFeuilleClick()
         Exit Sub
     End If
 
-    On Error Resume Next
-    Set ws = ActiveWorkbook.Worksheets(sFeuille)
-    On Error GoTo 0
+    Set ws = Nothing
+    If FeuilleExisteDansClasseur(ActiveWorkbook, sFeuille) Then Set ws = ActiveWorkbook.Worksheets(sFeuille)
     If ws Is Nothing Then
         MsgBox "Feuille '" & sFeuille & "' introuvable dans le classeur actif.", _
                vbExclamation, "SIRUS"
@@ -1043,9 +1020,8 @@ Public Sub SIRUS_UI_LvResultatsDblClick()
     If colChamp < 1 Then colChamp = 3   ' fallback : cellule cle
 
     sFeuille = CStr(UserForm.Cmb_SIRUS_FeuilleAnalyse.Value)
-    On Error Resume Next
-    Set ws = ActiveWorkbook.Worksheets(sFeuille)
-    On Error GoTo 0
+    Set ws = Nothing
+    If FeuilleExisteDansClasseur(ActiveWorkbook, sFeuille) Then Set ws = ActiveWorkbook.Worksheets(sFeuille)
     If ws Is Nothing Then Exit Sub
 
     Application.GoTo ws.Cells(ligne, colChamp), Scroll:=True
@@ -1140,9 +1116,7 @@ Public Sub SIRUS_UI_BtnEnvoyerClick()
     If LenB(digest) = 0 Then
         UserForm.Lbl_SIRUS_StatutEnvoi.Caption = "Echec digest SharePoint"
         UserForm.Lbl_SIRUS_StatutEnvoi.ForeColor = RGB(163, 45, 45)
-        On Error Resume Next
-        Kill cheminPJ
-        On Error GoTo 0
+        Call SupprimerFichierSiExiste(cheminPJ)
         Exit Sub
     End If
 
@@ -1150,9 +1124,7 @@ Public Sub SIRUS_UI_BtnEnvoyerClick()
     If userID = -1 Then
         UserForm.Lbl_SIRUS_StatutEnvoi.Caption = "Echec recuperation utilisateur"
         UserForm.Lbl_SIRUS_StatutEnvoi.ForeColor = RGB(163, 45, 45)
-        On Error Resume Next
-        Kill cheminPJ
-        On Error GoTo 0
+        Call SupprimerFichierSiExiste(cheminPJ)
         Exit Sub
     End If
 
@@ -1170,9 +1142,7 @@ Public Sub SIRUS_UI_BtnEnvoyerClick()
     If LenB(sNumeroVBN) = 0 Then
         UserForm.Lbl_SIRUS_StatutEnvoi.Caption = "Echec generation Numero_ticket VBN"
         UserForm.Lbl_SIRUS_StatutEnvoi.ForeColor = RGB(163, 45, 45)
-        On Error Resume Next
-        Kill cheminPJ
-        On Error GoTo 0
+        Call SupprimerFichierSiExiste(cheminPJ)
         Exit Sub
     End If
 
@@ -1193,9 +1163,7 @@ Public Sub SIRUS_UI_BtnEnvoyerClick()
         UserForm.Lbl_SIRUS_StatutEnvoi.Caption = "Echec creation ticket"
         UserForm.Lbl_SIRUS_StatutEnvoi.ForeColor = RGB(163, 45, 45)
         MsgBox "Echec creation ticket :" & vbCrLf & resultTicket, vbCritical, "SIRUS"
-        On Error Resume Next
-        Kill cheminPJ
-        On Error GoTo 0
+        Call SupprimerFichierSiExiste(cheminPJ)
         Exit Sub
     End If
 
@@ -1205,9 +1173,7 @@ Public Sub SIRUS_UI_BtnEnvoyerClick()
     resultPJ = SIRUS_AttacherFichierAuTicket(ticketID, digest, cheminPJ)
 
     ' -- 8. Cleanup PJ temp ----------------------------------
-    On Error Resume Next
-    Kill cheminPJ
-    On Error GoTo 0
+    Call SupprimerFichierSiExiste(cheminPJ)
 
     ' -- 9. Statut final visible -----------------------------
     UserForm.Lbl_SIRUS_StatutEnvoi.Caption = "OK - " & sNumeroVBN & _
@@ -1225,9 +1191,7 @@ Public Sub SIRUS_UI_BtnEnvoyerClick()
 Sortie:
     UserForm.Lbl_SIRUS_StatutEnvoi.Caption = "Erreur : " & Err.description
     UserForm.Lbl_SIRUS_StatutEnvoi.ForeColor = RGB(163, 45, 45)
-    On Error Resume Next
-    If LenB(cheminPJ) > 0 Then Kill cheminPJ
-    On Error GoTo 0
+    Call SupprimerFichierSiExiste(cheminPJ)
 End Sub
 
 ' =========================================================================
@@ -1239,7 +1203,6 @@ Public Sub SIRUS_UI_PrioriteChange()
     Dim sPriorite As String
     Dim nbJours As Long
     Dim sLabel As String
-    On Error Resume Next
     sPriorite = CStr(UserForm.Cmb_SIRUS_Priorite.Value)
     nbJours = SIRUS_JoursTraitementSelonPriorite(sPriorite)
     If nbJours <= 1 Then
@@ -1248,7 +1211,6 @@ Public Sub SIRUS_UI_PrioriteChange()
         sLabel = "Traitement sous " & nbJours & " jours"
     End If
     UserForm.Txt_SIRUS_Attentes.Value = sLabel
-    On Error GoTo 0
 End Sub
 
 ' =========================================================================
@@ -1261,7 +1223,6 @@ End Sub
 Public Sub SIRUS_UI_ProjetListChange()
     Dim sOp As String, sTable As String
 
-    On Error Resume Next
     ' Si Zone Envoi pas encore visible, rien a faire
     If Not UserForm.Frame_SIRUS_Envoi.Visible Then Exit Sub
 
@@ -1274,7 +1235,6 @@ Public Sub SIRUS_UI_ProjetListChange()
 
     ' Re-construire la description (logique unifiee dans un helper)
     Call SIRUS_MajDescriptionEnvoi
-    On Error GoTo 0
 End Sub
 
 ' =========================================================================
@@ -1294,9 +1254,8 @@ Private Function SIRUS_ProjetPourDescription() As String
 
     If sTable = "ProjetSLI" Or sTable = "ProjetASL" Then
         ' Lire la valeur projet dans la feuille SIRUS
-        On Error Resume Next
-        Set ws = ActiveWorkbook.Worksheets(sFeuille)
-        On Error GoTo 0
+        Set ws = Nothing
+        If FeuilleExisteDansClasseur(ActiveWorkbook, sFeuille) Then Set ws = ActiveWorkbook.Worksheets(sFeuille)
         If Not ws Is Nothing Then
             sProjet = Trim$(SafeCStr(ws.Cells(3, 2).Value))
         End If
@@ -1330,10 +1289,8 @@ Private Sub SIRUS_MajDescriptionEnvoi()
         sProjetAff = "<projet non selectionne>"
     End If
 
-    On Error Resume Next
     UserForm.Txt_SIRUS_Description.Value = sOp & " de " & nbLignes & _
         " reference(s) en " & sTable & " pour le projet " & sProjetAff
-    On Error GoTo 0
 End Sub
 
 ' =========================================================================
@@ -1355,7 +1312,6 @@ Public Sub SIRUS_UI_PreRemplirEnvoi()
     Dim nbLignes As Long
     Dim numTicket As String
 
-    On Error Resume Next
 
     sOp = SIRUS_GetOpActive()
     sTable = CStr(UserForm.Cmb_SIRUS_Table.Value)
@@ -1382,7 +1338,6 @@ Public Sub SIRUS_UI_PreRemplirEnvoi()
     End If
     Call SIRUS_UI_PrioriteChange
 
-    On Error GoTo 0
 End Sub
 
 ' =========================================================================
@@ -1395,9 +1350,7 @@ Private Function SIRUS_RecupererFeuillesAEnvoyer() As String()
     Dim i As Long, n As Long
     Dim resultat() As String
 
-    On Error Resume Next
     n = UserForm.Cmb_SIRUS_FeuilleAnalyse.ListCount
-    On Error GoTo 0
 
     If n = 0 Then
         ReDim resultat(0 To -1)
@@ -1441,9 +1394,8 @@ Private Function SIRUS_ProjetsASL_Inconnus(ByRef feuilles() As String) As String
         sNom = feuilles(i)
         Call SIRUS_ParserNomFeuille(sNom, sTable, sOp)
         If sTable = "ProjetASL" Then
-            On Error Resume Next
-            Set ws = ActiveWorkbook.Worksheets(sNom)
-            On Error GoTo 0
+            Set ws = Nothing
+            If FeuilleExisteDansClasseur(ActiveWorkbook, sNom) Then Set ws = ActiveWorkbook.Worksheets(sNom)
             If ws Is Nothing Then GoTo NextFeuille
 
             ' Charger le cache ProjetSLI une fois (lazy load).
@@ -1494,9 +1446,8 @@ Private Function SIRUS_CompterLignesFeuille(ByVal sNomFeuille As String) As Long
     Dim sTable As String, sOp As String
     Dim colCle As Long
 
-    On Error Resume Next
-    Set ws = ActiveWorkbook.Worksheets(sNomFeuille)
-    On Error GoTo 0
+    Set ws = Nothing
+    If FeuilleExisteDansClasseur(ActiveWorkbook, sNomFeuille) Then Set ws = ActiveWorkbook.Worksheets(sNomFeuille)
     If ws Is Nothing Then
         SIRUS_CompterLignesFeuille = 0
         Exit Function
@@ -1569,10 +1520,8 @@ End Sub
 
 Public Sub SIRUS_ConfigListViewResultats()
     Dim lv As MSComctlLib.ListView
-    On Error Resume Next
     Set lv = UserForm.ListView_SIRUS_Resultats
     If lv Is Nothing Then Exit Sub
-    On Error GoTo 0
 
     ' Nouveau layout (refonte 2026-06-11) : 1 ligne par alerte.
     '   Cle    : DTR (toutes tables) ou Projet (ProjetSLI) — col 3 feuille
@@ -1625,7 +1574,6 @@ Private Sub SIRUS_RemplirListViewResultats(ByVal sFeuille As String)
         ' Key technique : "ligne|colChamp" pour le goto en double-clic
         key = "alerte_" & idx & "_" & nLigne & "_" & nColChamp
 
-        On Error Resume Next
         Set li = lv.ListItems.Add(, key, sCle)
         li.SubItems(1) = sChamp
         li.SubItems(2) = sAlerte
@@ -1635,7 +1583,6 @@ Private Sub SIRUS_RemplirListViewResultats(ByVal sFeuille As String)
         li.ListSubItems(1).ForeColor = RGB(163, 45, 45)
         li.ListSubItems(1).Bold = True
         li.ListSubItems(2).ForeColor = RGB(163, 45, 45)
-        On Error GoTo 0
     Next it
 End Sub
 
@@ -1643,7 +1590,6 @@ End Sub
 ' Evite les "Invalid use of Null" et "Invalid property value" quand on lit
 ' des cellules contenant des valeurs speciales (#N/A, formules vides, etc.).
 Private Function SafeCStr(ByVal v As Variant) As String
-    On Error Resume Next
     If IsNull(v) Then
         SafeCStr = ""
     ElseIf IsEmpty(v) Then
@@ -1653,10 +1599,5 @@ Private Function SafeCStr(ByVal v As Variant) As String
     Else
         SafeCStr = CStr(v)
     End If
-    If Err.Number <> 0 Then
-        SafeCStr = ""
-        Err.Clear
-    End If
-    On Error GoTo 0
 End Function
 

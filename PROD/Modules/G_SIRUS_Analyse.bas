@@ -279,6 +279,9 @@ End Sub
 Private Function SIRUS_GetDTRFromBdD() As Collection
 
     Dim col As New Collection
+    Dim dictVus As Object      ' DTR deja ajoutes (evite les doublons sans On Error)
+    Set dictVus = CreateObject("Scripting.Dictionary")
+    dictVus.CompareMode = vbTextCompare
 
 
     Set REQSEL = CreateObject("ADODB.Recordset")
@@ -293,8 +296,10 @@ Private Function SIRUS_GetDTRFromBdD() As Collection
             val = Trim(REQSEL.Fields(0).Value)
         End If
         If val <> "" Then
-            On Error Resume Next
-            col.Add val, val
+            If Not dictVus.Exists(val) Then
+                dictVus(val) = True
+                col.Add val, val
+            End If
         End If
         REQSEL.MoveNext
     Loop
@@ -373,11 +378,13 @@ End Sub
 ' ============================================================
 
 Private Function SIRUS_IsDecimal(val As String) As Boolean
-    On Error Resume Next
     Dim d As Double
-    d = CDbl(val)
-    SIRUS_IsDecimal = (Err.Number = 0 And d > 0)
-    On Error GoTo 0
+
+    SIRUS_IsDecimal = False
+    If IsNumeric(val) Then
+        d = CDbl(val)
+        SIRUS_IsDecimal = (d > 0)
+    End If
 End Function
 
 ' =========================================================================
@@ -427,9 +434,8 @@ Public Function SIRUS_AnalyserFeuille(ByVal sTable As String, _
     ' -- 2. Localiser la feuille SIRUS_<Table>_<Op> ----------
     nomFeuille = "SIRUS_" & sTable & "_" & sOperation
     If Len(nomFeuille) > 31 Then nomFeuille = Left$(nomFeuille, 31)
-    On Error Resume Next
-    Set ws = wb.Worksheets(nomFeuille)
-    On Error GoTo Sortie
+    Set ws = Nothing
+    If FeuilleExisteDansClasseur(wb, nomFeuille) Then Set ws = wb.Worksheets(nomFeuille)
     If ws Is Nothing Then
         MsgBox "Feuille '" & nomFeuille & "' introuvable dans '" & wb.Name & "'." & vbCrLf & _
                "Generer d'abord la feuille via SIRUS_GenererFeuilleAnalyse.", _
@@ -675,10 +681,8 @@ End Function
 Private Function TrouverColonneCommentaires(ByVal ws As Worksheet) As Long
     Dim c As Long
     Dim lastCol As Long
-    On Error Resume Next
     lastCol = ws.Cells(2, ws.Columns.count).End(xlToLeft).Column
     If lastCol < 1 Then lastCol = 1
-    On Error GoTo 0
     For c = 1 To lastCol
         If CStr(ws.Cells(2, c).Value) = "_commentaires" Then
             TrouverColonneCommentaires = c
@@ -691,17 +695,11 @@ End Function
 ' Variante locale de SafeCStr pour ce module (le SafeCStr public est dans
 ' G_SIRUS_UserForm, on garde l independance).
 Private Function SafeCStrAnalyse(ByVal v As Variant) As String
-    On Error Resume Next
     If IsNull(v) Or IsEmpty(v) Or IsError(v) Then
         SafeCStrAnalyse = ""
     Else
         SafeCStrAnalyse = CStr(v)
     End If
-    If Err.Number <> 0 Then
-        SafeCStrAnalyse = ""
-        Err.Clear
-    End If
-    On Error GoTo 0
 End Function
 
 Private Function AjouterAlerte(ByVal sStatut As String, ByVal sNouvelle As String) As String
@@ -718,9 +716,7 @@ Private Sub EcrireStatutCellule(ByVal cellStatut As Range, _
                                  ByVal nAlertes As Long, _
                                  ByVal sDetail As String)
     ' Reset du commentaire existant
-    On Error Resume Next
     cellStatut.ClearComments
-    On Error GoTo 0
 
     If nAlertes = 0 Then
         cellStatut.Value = "OK"

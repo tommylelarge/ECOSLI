@@ -137,8 +137,7 @@ Private Function InitialiserContexteProvidor(test As Boolean) As Boolean
         Set Generateur = ActiveWorkbook
 
         ' DS1 pointé pour éviter erreurs dans fonctions annexes
-        On Error Resume Next
-        Set DS1 = Generateur.Worksheets("DATA_ASL")
+        If FeuilleExisteDansClasseur(Generateur, "DATA_ASL") Then Set DS1 = Generateur.Worksheets("DATA_ASL")
 
         Code_Projet = "ETALON"
         Projet_Abrev = "ETALON"

@@ -59,9 +59,8 @@ Public Sub Extraction_Fiches_ATM(ByRef wb As Workbook, ByVal langue As String, B
     Call FormaterFeuillesExtractionATM(wb)
     
     ' Fermer recordsets
-    On Error Resume Next
-    REQSEL_INFO.Close
-    REQSEL_TACHES.Close
+    If Not REQSEL_INFO Is Nothing Then If REQSEL_INFO.State = 1 Then REQSEL_INFO.Close
+    If Not REQSEL_TACHES Is Nothing Then If REQSEL_TACHES.State = 1 Then REQSEL_TACHES.Close
 End Sub
 
 ' =========================================================================

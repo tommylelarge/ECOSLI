@@ -85,9 +85,7 @@ Public Sub SIRUS_DeverserExtractionDansSIRUS(ByVal sTable As String, _
     Exit Sub
 
 Sortie:
-    On Error Resume Next
     If Not wbExtr Is Nothing Then wbExtr.Close SaveChanges:=False
-    On Error GoTo 0
     MsgBox "Erreur SIRUS_DeverserExtractionDansSIRUS : " & Err.description, vbCritical
 End Sub
 
@@ -134,10 +132,10 @@ Private Sub DeverserFeuilleVersSIRUS(ByVal wbSrc As Workbook, _
     ' Localiser les feuilles
     Set wsSrc = Nothing
     Set wsDest = Nothing
-    On Error Resume Next
-    Set wsSrc = wbSrc.Worksheets(sSrcFeuille)
-    Set wsDest = wbDest.Worksheets(sDestFeuille)
-    On Error GoTo Sortie
+    Set wsSrc = Nothing
+    If FeuilleExisteDansClasseur(wbSrc, sSrcFeuille) Then Set wsSrc = wbSrc.Worksheets(sSrcFeuille)
+    Set wsDest = Nothing
+    If FeuilleExisteDansClasseur(wbDest, sDestFeuille) Then Set wsDest = wbDest.Worksheets(sDestFeuille)
 
     If wsSrc Is Nothing Then
         MsgBox "SIRUS Extraction : feuille source '" & sSrcFeuille & _

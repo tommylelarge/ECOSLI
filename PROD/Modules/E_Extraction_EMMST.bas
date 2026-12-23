@@ -55,8 +55,7 @@ Public Sub Extraction_Fiches_EMMST(ByRef wb As Workbook, ByVal langue As String,
     Call FormaterFeuilleExtractionEMMST(wb)
     
     ' Fermer recordset
-    On Error Resume Next
-    REQSEL_EMMST.Close
+    If Not REQSEL_EMMST Is Nothing Then If REQSEL_EMMST.State = 1 Then REQSEL_EMMST.Close
 End Sub
 
 ' =========================================================================

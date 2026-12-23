@@ -81,27 +81,21 @@ Public Sub Progress_Demarrer(ByVal lTotal As Long, ByVal sTitre As String)
     Application.StatusBar = sTitre & " - demarrage..."
 
     ' Rendre la barre du UserForm visible et la remettre a zero.
-    ' On Error Resume Next pour tolerer le cas ou le UserForm n'est
-    ' pas instancie (procedure lancee depuis VBE en standalone).
-    On Error Resume Next
     UserForm.barre.Width = 0
     UserForm.barre.Visible = True
     UserForm.barretexte.Caption = "0%"
     UserForm.barretexte.Visible = True
     UserForm.barreimage.Visible = True
     UserForm.barrearriere.Visible = True
-    On Error GoTo 0
 
     ' Recuperer le handle Windows du UserForm UNE FOIS (avant que le
     ' Caption ne soit modifie a chaque tick par Progress_Etape).
     ' Classe Windows du UserForm VBA : "ThunderDFrame" (Office 2007+),
     ' fallback "ThunderXFrame" pour versions plus anciennes.
-    On Error Resume Next
     prog_hWndUserForm = FindWindowA("ThunderDFrame", UserForm.Caption)
     If prog_hWndUserForm = 0 Then
         prog_hWndUserForm = FindWindowA("ThunderXFrame", UserForm.Caption)
     End If
-    On Error GoTo 0
 
     ' Activer mode TopMost ("always on top") pendant toute la generation.
     Call PinUserFormTopMost(True)
@@ -152,20 +146,16 @@ Public Sub Progress_Etape(ByVal lCourant As Long, _
     Application.StatusBar = sBar
 
     ' --- Caption du UserForm (toujours visible, plus fiable que StatusBar) ----
-    On Error Resume Next
     UserForm.Caption = "ECOSLI - " & prog_titre & " - " & lCourant & "/" & prog_total
     If LenB(sIdItem) > 0 Then UserForm.Caption = UserForm.Caption & " : " & sIdItem
-    On Error GoTo 0
 
     ' --- Barre visuelle du UserForm -------------------------
     ' Ne re-peindre que si le taux a change (eviter le flicker).
     If taux <> prog_dernierTaux Then
         prog_dernierTaux = taux
-        On Error Resume Next
         UserForm.barre.Width = lCourant / prog_total * UserForm.barreimage.Width
         UserForm.barretexte.Caption = taux & "%"
         UserForm.Repaint                       ' force le UserForm a se redessiner
-        On Error GoTo 0
     End If
     ' Note : pas de UserForm.ZOrder (n'existe pas comme methode UserForm).
     ' Pour forcer le UserForm devant la fenetre Excel, il faudrait une API
@@ -175,9 +165,7 @@ Public Sub Progress_Etape(ByVal lCourant As Long, _
     ' Les Range.Copy et Sheets.Copy dans la boucle remplissent le
     ' presse-papier Excel qui finit par saturer ("Erreur du
     ' Presse-Papiers"). On le vide a chaque etape.
-    On Error Resume Next
     Application.CutCopyMode = False
-    On Error GoTo 0
 
     DoEvents
 End Sub
@@ -206,7 +194,6 @@ Public Sub Progress_Terminer()
     Application.Cursor = xlDefault
     Application.StatusBar = False   ' restaure l'affichage natif Excel
 
-    On Error Resume Next
     UserForm.barre.Width = 0
     UserForm.barretexte.Caption = ""
     UserForm.barre.Visible = False
@@ -215,7 +202,6 @@ Public Sub Progress_Terminer()
     UserForm.barrearriere.Visible = False
     UserForm.Caption = "ECOSLI"     ' restaure le titre du UserForm
     Application.CutCopyMode = False
-    On Error GoTo 0
 End Sub
 
 ' =========================================================================

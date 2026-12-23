@@ -111,9 +111,7 @@ Public Sub Install()
             Application.DisplayAlerts = True
         
             ' 2) L’ajouter à la collection des compléments Excel (sans copie) puis l’activer
-            On Error Resume Next
             Set ai = Application.AddIns.Add(Filename:=FullPath, CopyFile:=False)
-            On Error GoTo 0
         
             ' Sécurité : si AddIns.Add n’a pas renvoyé l’objet, on le retrouve par le fichier
             If ai Is Nothing Then

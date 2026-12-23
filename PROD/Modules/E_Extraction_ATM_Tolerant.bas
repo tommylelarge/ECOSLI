@@ -47,7 +47,6 @@ Public Sub Extraction_Fiches_ATM_Tolerant(ByRef wb As Workbook, _
             indexFiche = indexFiche + 1
             Call ExtraireInfoATM_T(ws, langue)
             Call ExtraireTachesATM_T(ws, langue)
-            On Error Resume Next
             Call barprogress(indexFiche, nbFiches)
         End If
     Next ws
@@ -55,9 +54,8 @@ Public Sub Extraction_Fiches_ATM_Tolerant(ByRef wb As Workbook, _
     ' Mise en forme finale (wrap text off)
     Call FormaterFeuilles_T(wb)
 
-    On Error Resume Next
-    REQSEL_INFO.Close
-    REQSEL_TACHES.Close
+    If Not REQSEL_INFO Is Nothing Then If REQSEL_INFO.State = 1 Then REQSEL_INFO.Close
+    If Not REQSEL_TACHES Is Nothing Then If REQSEL_TACHES.State = 1 Then REQSEL_TACHES.Close
 End Sub
 
 ' =========================================================================
@@ -83,12 +81,10 @@ Private Sub CreerFeuillesExtraction_T(ByRef wb As Workbook)
     Dim wsInfo As Worksheet, wsTaches As Worksheet
 
     ' Supprimer si deja presentes (cas relance)
-    On Error Resume Next
     Application.DisplayAlerts = False
-    wb.Sheets("Info_ATM").Delete
-    wb.Sheets("Taches_ATM").Delete
+    If FeuilleExisteDansClasseur(wb, "Info_ATM") Then wb.Sheets("Info_ATM").Delete
+    If FeuilleExisteDansClasseur(wb, "Taches_ATM") Then wb.Sheets("Taches_ATM").Delete
     Application.DisplayAlerts = True
-    On Error GoTo 0
 
     ' Feuille Info_ATM
     wb.Sheets.Add Before:=wb.Worksheets(1)
@@ -357,12 +353,10 @@ Private Function RecupererTempsTotal_T(ByRef ws As Worksheet, ByVal langue As St
     texteFR = "Temps total"
     texteEN = "Total time"
 
-    On Error Resume Next
     Set cellTemps = ws.Cells.Find(What:=texteFR, LookIn:=xlValues, lookat:=xlPart)
     If cellTemps Is Nothing Then
         Set cellTemps = ws.Cells.Find(What:=texteEN, LookIn:=xlValues, lookat:=xlPart)
     End If
-    On Error GoTo 0
 
     If Not cellTemps Is Nothing Then
         ' Le temps est en col J (10) sur la meme ligne (logique metier conservee)
@@ -502,9 +496,7 @@ Private Function LireValeurApresLibelle(ByRef ws As Worksheet, _
 
     For Each mc In libelles
         Set cellMatch = Nothing
-        On Error Resume Next
         Set cellMatch = plage.Find(What:=CStr(mc), LookIn:=xlValues, lookat:=xlPart, MatchCase:=False)
-        On Error GoTo 0
         If Not cellMatch Is Nothing Then
             ' Tenter cellule a droite d'abord
             Dim valDroite As String, valDessous As String
@@ -530,10 +522,10 @@ End Function
 ' =========================================================================
 Private Sub FormaterFeuilles_T(ByRef wb As Workbook)
     Dim wsInfo As Worksheet, wsTaches As Worksheet
-    On Error Resume Next
-    Set wsInfo = wb.Sheets("Info_ATM")
-    Set wsTaches = wb.Sheets("Taches_ATM")
-    On Error GoTo 0
+    Set wsInfo = Nothing
+    If FeuilleExisteDansClasseur(wb, "Info_ATM") Then Set wsInfo = wb.Sheets("Info_ATM")
+    Set wsTaches = Nothing
+    If FeuilleExisteDansClasseur(wb, "Taches_ATM") Then Set wsTaches = wb.Sheets("Taches_ATM")
 
     If Not wsInfo Is Nothing Then wsInfo.Cells.WrapText = False
     If Not wsTaches Is Nothing Then wsTaches.Cells.WrapText = False

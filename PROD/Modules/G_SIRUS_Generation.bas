@@ -188,9 +188,7 @@ Public Sub SIRUS_GenererFeuilleAnalyse(ByVal sTable As String, _
     ' -- 10. Alignement vertical centre sur toute la zone de donnees ----
     '    Donne un rendu propre meme quand le WrapText elargit certaines
     '    cellules (notamment la colonne Commentaires apres l analyse).
-    On Error Resume Next
     wsCible.UsedRange.VerticalAlignment = xlCenter
-    On Error GoTo 0
 
     ' -- 11. Freeze panes selon la table + activation cellule -----
     '    Fige lignes 1-2 (entetes) + colonnes a gauche jusqu a la cle metier
@@ -357,13 +355,11 @@ Private Sub AppliquerListes(ws As Worksheet, col As Collection)
                 Set plage = ws.Range( _
                     ws.Cells(SIRUS_LIGNE_DONNEES_DEBUT, i), _
                     ws.Cells(SIRUS_LIGNE_DONNEES_DEBUT + SIRUS_NB_LIGNES_VALIDATION - 1, i))
-                On Error Resume Next
                 plage.Validation.Delete
                 plage.Validation.Add Type:=xlValidateList, _
                                      AlertStyle:=xlValidAlertStop, _
                                      Operator:=xlBetween, _
                                      Formula1:=sFormula
-                On Error GoTo 0
             Else
                 Debug.Print "AppliquerListes : liste '" & def.ListeSource & _
                             "' vide ou inconnue pour le champ '" & def.Champ & "'."
@@ -553,24 +549,19 @@ Private Sub PreRemplirDepuisBdD(ws As Worksheet, ByVal sTable As String, _
                         Dim sColTrim As String
                         Dim vVal As Variant
                         sColTrim = TronquerColonneBdD(def.ColonneBdD)
-                        On Error Resume Next
-                        Err.Clear
-                        vVal = REQSEL.Fields(sColTrim).Value
-                        If Err.Number <> 0 Then
-                            ' Colonne absente cote BdD : on laisse la
-                            ' cellule vide et on trace dans Debug.Print
-                            ' (1 fois par colonne).
+                        If ChampExisteRecordset(REQSEL, sColTrim) Then
+                            vVal = REQSEL.Fields(sColTrim).Value
+                            If Not IsNull(vVal) Then
+                                ws.Cells(ligne, i).Value = vVal
+                            End If
+                        Else
+                            ' Colonne absente cote BdD : on laisse la cellule vide et on
+                            ' trace dans Debug.Print (1 fois par colonne).
                             If Not dictAbsentes.Exists(sColTrim) Then
                                 dictAbsentes.Add sColTrim, Empty
                                 Debug.Print "PreRemplirDepuisBdD : colonne BdD absente '" & sColTrim & "' (champ '" & def.Champ & "')"
                             End If
-                            Err.Clear
-                        Else
-                            If Not IsNull(vVal) Then
-                                ws.Cells(ligne, i).Value = vVal
-                            End If
                         End If
-                        On Error GoTo SortieBdD
                     End If
                     i = i + 1
                 Next def
@@ -601,9 +592,7 @@ Private Sub PreRemplirDepuisBdD(ws As Worksheet, ByVal sTable As String, _
 SortieBdD:
     Dim sErr As String
     sErr = Err.description
-    On Error Resume Next
     Call Close_CONN(ChaineConnexionSIRUS)
-    On Error GoTo 0
     MsgBox "Erreur lors du pre-remplissage BdD :" & vbCrLf & vbCrLf & _
            sErr & vbCrLf & vbCrLf & _
            "SQL en cours :" & vbCrLf & sSQL, vbCritical, "SIRUS"
@@ -652,9 +641,8 @@ Public Sub SIRUS_EnrichirProjetASL_DepuisDATA_ASL(ByVal sOperation As String, _
     ' -- 1. Localiser la feuille SIRUS_ProjetASL_<Op> ------
     nomFeuille = "SIRUS_ProjetASL_" & sOperation
     If Len(nomFeuille) > 31 Then nomFeuille = Left$(nomFeuille, 31)
-    On Error Resume Next
-    Set wsCible = wb.Worksheets(nomFeuille)
-    On Error GoTo 0
+    Set wsCible = Nothing
+    If FeuilleExisteDansClasseur(wb, nomFeuille) Then Set wsCible = wb.Worksheets(nomFeuille)
     If wsCible Is Nothing Then
         Debug.Print "SIRUS_EnrichirProjetASL_DepuisDATA_ASL : feuille '" & _
                     nomFeuille & "' introuvable."
@@ -818,9 +806,7 @@ NextPBS:
 
     ' Re-appliquer l alignement vertical centre (les nouvelles lignes en
     ' avaient besoin).
-    On Error Resume Next
     wsCible.UsedRange.VerticalAlignment = xlCenter
-    On Error GoTo 0
 
     Debug.Print "SIRUS_EnrichirProjetASL_DepuisDATA_ASL : " & nbOverwrite & _
                 " overwrite, " & nbAjout & " ajout(s) depuis DATA_ASL."
@@ -866,9 +852,7 @@ End Function
 Private Function TrouverColParColonneBdD(ByVal ws As Worksheet, _
                                           ByVal sColBdD As String) As Long
     Dim c As Long, lastCol As Long
-    On Error Resume Next
     lastCol = ws.Cells(2, ws.Columns.count).End(xlToLeft).Column
-    On Error GoTo 0
     If lastCol < 1 Then lastCol = 1
     For c = 1 To lastCol
         If CStr(ws.Cells(2, c).Value) = sColBdD Then
@@ -975,11 +959,9 @@ Public Sub Test_DiagnostiquerColonnesBdDFeuille()
     End If
 
     ' -- 2. (Re)creer la feuille ---------------------------
-    On Error Resume Next
     Application.DisplayAlerts = False
-    wb.Worksheets(feuille).Delete
+    If FeuilleExisteDansClasseur(wb, feuille) Then wb.Worksheets(feuille).Delete
     Application.DisplayAlerts = True
-    On Error GoTo Sortie
 
     Set ws = wb.Worksheets.Add(After:=wb.Worksheets(wb.Worksheets.count))
     ws.Name = feuille
@@ -1038,9 +1020,7 @@ Public Sub Test_DiagnostiquerColonnesBdDFeuille()
     Exit Sub
 
 Sortie:
-    On Error Resume Next
     Call Close_CONN(ChaineConnexionSIRUS)
-    On Error GoTo 0
     MsgBox "Erreur Test_DiagnostiquerColonnesBdDFeuille : " & Err.description, vbCritical
 End Sub
 
@@ -1090,11 +1070,9 @@ Public Sub Test_DiagnostiquerEcartsAvecCandidats()
     End If
 
     ' (Re)creer la feuille
-    On Error Resume Next
     Application.DisplayAlerts = False
-    wb.Worksheets(feuille).Delete
+    If FeuilleExisteDansClasseur(wb, feuille) Then wb.Worksheets(feuille).Delete
     Application.DisplayAlerts = True
-    On Error GoTo Sortie
 
     Set ws = wb.Worksheets.Add(After:=wb.Worksheets(wb.Worksheets.count))
     ws.Name = feuille
@@ -1190,9 +1168,7 @@ Public Sub Test_DiagnostiquerEcartsAvecCandidats()
     Exit Sub
 
 Sortie:
-    On Error Resume Next
     Call Close_CONN(ChaineConnexionSIRUS)
-    On Error GoTo 0
     MsgBox "Erreur Test_DiagnostiquerEcartsAvecCandidats : " & Err.description, vbCritical
 End Sub
 
@@ -1289,9 +1265,7 @@ Public Sub Test_DiagnostiquerColonnesBdD()
     Exit Sub
 
 Sortie:
-    On Error Resume Next
     Call Close_CONN(ChaineConnexionSIRUS)
-    On Error GoTo 0
     Debug.Print "Erreur Test_DiagnostiquerColonnesBdD : " & Err.description
 End Sub
 
@@ -1360,9 +1334,7 @@ Private Sub DiagnostiquerEcartsTable(ByVal sTable As String, ByVal sTableSQL As 
     Exit Sub
 
 Sortie:
-    On Error Resume Next
     Call Close_CONN(ChaineConnexionSIRUS)
-    On Error GoTo 0
     Debug.Print "Erreur DiagnostiquerEcartsTable(" & sTable & ") : " & Err.description
 End Sub
 

@@ -63,13 +63,11 @@ Public Sub ATM_V2()
     ' N copies depuis OneDrive synchronise (lent). Reutilisee a chaque
     ' DTR via templateLocalV2 dans GenererFicheATM / CopierTemplateVide.
     templateLocalV2 = Environ$("TEMP") & "\ECOSLI_template_ATM_V2_" & langue & ".xlsx"
-    On Error Resume Next
     If langue = "FR" Then
         fso.CopyFile userpath & TEMPLATE_V2_FR_PATH, templateLocalV2, True
     Else
         fso.CopyFile userpath & TEMPLATE_V2_EN_PATH, templateLocalV2, True
     End If
-    On Error GoTo 0
 
     ' UX : initialiser la barre de progression + StatusBar + curseur sablier.
     Call Progress_Demarrer(UBound(tDTR), "ATM V2")

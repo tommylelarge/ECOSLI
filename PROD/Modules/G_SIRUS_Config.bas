@@ -191,9 +191,8 @@ Public Sub SIRUS_VerifierConfigAJour()
     Set wb = ThisWorkbook
     bRebuild = True
 
-    On Error Resume Next
-    Set ws = wb.Worksheets(SIRUS_CONFIG_SHEET)
-    On Error GoTo 0
+    Set ws = Nothing
+    If FeuilleExisteDansClasseur(wb, SIRUS_CONFIG_SHEET) Then Set ws = wb.Worksheets(SIRUS_CONFIG_SHEET)
 
     If Not ws Is Nothing Then
         sVersionFeuille = CStr(ws.Range("O1").Value)

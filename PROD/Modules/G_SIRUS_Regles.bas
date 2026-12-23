@@ -238,9 +238,7 @@ Private Function ChargerProjetsSLI() As Object
 Sortie:
     Debug.Print "ChargerProjetsSLI erreur : " & Err.description
     If bOpened Then
-        On Error Resume Next
         Call Close_CONN(cnx)
-        On Error GoTo 0
     End If
     Set ChargerProjetsSLI = Nothing
 End Function

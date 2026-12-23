@@ -542,9 +542,7 @@ For Each key In Champs_ProjetsSLI.Keys
 Next key
 
 ' Synchroniser la description ATMAP si la Zone Envoi est deja visible
-On Error Resume Next
 Call G_SIRUS_UserForm.SIRUS_UI_ProjetListChange
-On Error GoTo 0
 
 Exit Sub
 

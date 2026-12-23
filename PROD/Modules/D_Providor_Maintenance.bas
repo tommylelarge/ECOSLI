@@ -18,7 +18,6 @@ Public Sub remplissage_corr()
 
     Dim i As Integer, j As Integer
     
-    On Error Resume Next
     
     Application.ThisWorkbook.Activate
     
@@ -363,7 +362,6 @@ Public Sub remplissage_prev()
     Dim sourceHARD As Variant, sourceSOFT As Variant
     Dim sourceTpsHARD As Variant, sourceTpsSOFT As Variant
     
-    On Error Resume Next
     
     TurnOffFunctionality
     
@@ -611,7 +609,6 @@ End Function
 Private Sub AddCommentPM(ByVal ligne As Long, ByVal texte As String)
 ' Ajoute un commentaire sur la cellule M (temps)
 
-    On Error Resume Next
     PM.Cells(ligne, pm_col.TimeSource) = texte
     
 End Sub

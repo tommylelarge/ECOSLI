@@ -608,11 +608,10 @@ Private Sub RemplirTachesV1(ByRef dEst As Worksheet, ByRef arrTaches As Variant,
             If CStr(arrTaches(RC_TACHES_HARD_SOFT, j)) = "SOFT" Then
                 rang = CStr(arrTaches(RC_TACHES_RANG, j))
                 If Len(rang) >= 3 And Left(rang, 2) = "3-" Then
-                    On Error Resume Next
-                    nvx = CInt(Mid$(rang, 3))
-                    If Err.Number = 0 And nvx > maxRang3 Then maxRang3 = nvx
-                    Err.Clear
-                    On Error GoTo 0
+                    If IsNumeric(Mid$(rang, 3)) Then
+                        nvx = CInt(Mid$(rang, 3))
+                        If nvx > maxRang3 Then maxRang3 = nvx
+                    End If
                 End If
             End If
         Next j
@@ -907,10 +906,8 @@ Private Sub PoserValeurApresLibelle(ByRef dEst As Worksheet, _
 
     For Each mc In libelles
         Set cellLibelle = Nothing
-        On Error Resume Next
         Set cellLibelle = plage.Find(What:=CStr(mc), LookIn:=xlValues, _
                                        lookat:=xlPart, MatchCase:=False)
-        On Error GoTo 0
         If Not cellLibelle Is Nothing Then
             dEst.Cells(cellLibelle.row, cellLibelle.Column + 1).Value = valeur
             Exit Sub

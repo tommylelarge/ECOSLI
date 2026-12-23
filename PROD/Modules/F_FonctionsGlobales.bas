@@ -2,9 +2,7 @@ Option Explicit
 Public Function LastRowInCol(ByVal ws As Worksheet, ByVal colIndex As Long) As Long
     ' Renvoie la derniere ligne utilisee de la colonne colIndex (>= 1)
     Dim lastCell As Range
-    On Error Resume Next
     Set lastCell = ws.Cells(ws.rows.count, colIndex).End(xlUp)
-    On Error GoTo 0
     If lastCell Is Nothing Then
         LastRowInCol = 1
     ElseIf lastCell.row < 1 Then
@@ -259,7 +257,6 @@ End Function
 
 Public Sub ClearOneControl(ByVal c As MSForms.control, ByVal ctrlName As String)
 'Procedure qui vide un controle de formulaire selon le type de controle
-    On Error Resume Next
     Select Case TypeName(c)
         Case "TextBox": c.Text = ""
         Case "ComboBox": c.Value = "": c.ListIndex = -1
@@ -270,12 +267,7 @@ Public Sub ClearOneControl(ByVal c As MSForms.control, ByVal ctrlName As String)
             c.ListIndex = -1
         Case "SpinButton", "ScrollBar": c.Value = c.Min
         Case "Image": Set c.Picture = Nothing
-        Case Else
-            If InStr(1, ctrlName, "Date", vbTextCompare) > 0 Then
-                c.Value = ""
-            Else
-                On Error Resume Next: c.Value = Empty
-            End If
+        Case "OptionButton", "ToggleButton": c.Value = False
     End Select
 End Sub
 
@@ -456,16 +448,14 @@ End If
 
 End Sub
 Public Function FichierDisponible(ByVal cheminFichier As String) As Boolean
-    On Error Resume Next
     Dim attr As Long
-    
+
+    FichierDisponible = False
+    If Not CreateObject("Scripting.FileSystemObject").FileExists(cheminFichier) Then Exit Function
+
+    ' Verifie si le fichier est marque comme offline (OneDrive non synchronise)
     attr = GetAttr(cheminFichier)
-    If Err.Number <> 0 Then
-        FichierDisponible = False
-    Else
-        ' Verifie si le fichier est marque comme offline (OneDrive non synchronise)
-        FichierDisponible = ((attr And vbOffline) = 0)
-    End If
+    FichierDisponible = ((attr And vbOffline) = 0)
 End Function
 Public Function RechercheValeurdansRS(rs As ADODB.Recordset, valeur As String, field As String) As Boolean
 ' Fonction qui verifie la presence d'une valeur dans un Recordset en utilisant Filter
@@ -666,9 +656,7 @@ Public Function BuildUpdateSqlFromArray( _
         If ControlExists(uf, ctrlName) Then
             val = CallByName(uf, ctrlName, VbGet) ' uf.Gen_NomProjet -> renvoie l'objet controle
             ' Si c'est un controle MSForms (TextBox/ComboBox), prendre .Value
-            On Error Resume Next
-            val = val.Value
-            On Error GoTo 0
+            If IsObject(val) Then val = val.Value
         Else
             val = Null
         End If
@@ -728,9 +716,7 @@ Public Function BuildInsertSqlFromArray( _
 
         If ControlExists(uf, ctrlName) Then
             val = CallByName(uf, ctrlName, VbGet)
-            On Error Resume Next
-            val = val.Value   ' recupere .Value pour TextBox/ComboBox/etc.
-            On Error GoTo 0
+            If IsObject(val) Then val = val.Value   ' recupere .Value pour TextBox/ComboBox/etc.
         Else
             val = Null
         End If
@@ -755,11 +741,15 @@ End Function
 
 ' Retourne True si un membre portant ce nom existe dans l'objet (UserForm)
 Public Function ControlExists(ByVal uf As Object, ByVal ctrlName As String) As Boolean
-    On Error Resume Next
-    Dim tmp As Object
-    Set tmp = CallByName(uf, ctrlName, VbGet)
-    ControlExists = (Err.Number = 0 And Not tmp Is Nothing)
-    On Error GoTo 0
+    Dim c As Object
+
+    ControlExists = False
+    For Each c In uf.Controls
+        If StrComp(c.Name, ctrlName, vbTextCompare) = 0 Then
+            ControlExists = True
+            Exit Function
+        End If
+    Next c
 End Function
 
 ' Convertit une valeur VBA en litteral SQL ACE/Jet :
@@ -791,3 +781,72 @@ JoinCollection = s
 
 End Function
 
+' =========================================================================
+' FONCTION: FeuilleExisteDansClasseur
+' True si le classeur contient une feuille de calcul portant ce nom.
+' Evite de tester l'existence d'une feuille par gestion d'erreur.
+' =========================================================================
+Public Function FeuilleExisteDansClasseur(ByVal wb As Workbook, ByVal sNom As String) As Boolean
+    Dim ws As Worksheet
+
+    FeuilleExisteDansClasseur = False
+    If wb Is Nothing Then Exit Function
+    For Each ws In wb.Worksheets
+        If StrComp(ws.Name, sNom, vbTextCompare) = 0 Then
+            FeuilleExisteDansClasseur = True
+            Exit Function
+        End If
+    Next ws
+End Function
+
+' =========================================================================
+' SUB: SupprimerFichierSiExiste
+' Supprime un fichier s'il existe. Ne fait rien si le chemin est vide ou si
+' le fichier est absent. Une suppression qui echoue (fichier verrouille)
+' leve une erreur visible.
+' =========================================================================
+Public Sub SupprimerFichierSiExiste(ByVal sChemin As String)
+    If LenB(sChemin) = 0 Then Exit Sub
+    If CreateObject("Scripting.FileSystemObject").FileExists(sChemin) Then Kill sChemin
+End Sub
+
+' =========================================================================
+' FONCTION: ChampExisteRecordset
+' True si le Recordset ADO contient un champ portant ce nom.
+' =========================================================================
+Public Function ChampExisteRecordset(ByVal rs As Object, ByVal sNom As String) As Boolean
+    Dim f As Object
+
+    ChampExisteRecordset = False
+    For Each f In rs.Fields
+        If StrComp(f.Name, sNom, vbTextCompare) = 0 Then
+            ChampExisteRecordset = True
+            Exit Function
+        End If
+    Next f
+End Function
+
+' =========================================================================
+' SUB: Test_HelpersSansOnError
+' Tests des helpers FeuilleExisteDansClasseur / SupprimerFichierSiExiste
+' (fenetre Execution). Classeur actif requis.
+' =========================================================================
+Public Sub Test_HelpersSansOnError()
+    Dim sTmp As String
+    Dim f As Integer
+
+    Debug.Print IIf(FeuilleExisteDansClasseur(ActiveWorkbook, ActiveWorkbook.Worksheets(1).Name), "[OK] ", "[KO] ") & "Feuille existante"
+    Debug.Print IIf(Not FeuilleExisteDansClasseur(ActiveWorkbook, "__feuille_absente__"), "[OK] ", "[KO] ") & "Feuille absente"
+    Debug.Print IIf(Not FeuilleExisteDansClasseur(Nothing, "x"), "[OK] ", "[KO] ") & "Classeur Nothing"
+
+    sTmp = Environ$("TEMP") & "\ecosli_test_suppression.txt"
+    f = FreeFile
+    Open sTmp For Output As #f
+    Close #f
+    Call SupprimerFichierSiExiste(sTmp)
+    Debug.Print IIf(Dir$(sTmp) = "", "[OK] ", "[KO] ") & "Fichier supprime"
+    Call SupprimerFichierSiExiste(sTmp)
+    Debug.Print "[OK] Fichier absent : pas d'erreur"
+    Call SupprimerFichierSiExiste("")
+    Debug.Print "[OK] Chemin vide : pas d'erreur"
+End Sub

@@ -1,7 +1,5 @@
 Option Explicit
 
-Private Const REG_KEY As String = "HKEY_CURRENT_USER\Software\AlstomSLI\AddinPath"
-
 ' Fonction pour le ruban (sans parametre)
 Public Sub Update_AddIn()
     Call Update_AddIn_Entry(False)
@@ -30,23 +28,15 @@ Private Sub Update_AddIn_Entry(Optional ByVal skipConfirm As Boolean = False)
         Exit Sub
     End If
 
-    ' Recuperer le chemin de destination depuis le registre
-    On Error Resume Next
-    destPath = wsh.RegRead(REG_KEY)
-
-    ' Si pas de chemin enregistre, demander a l'utilisateur (une seule fois)
-    If destPath = "" Or Dir(destPath) = "" Then
-        MsgBox "Premiere utilisation : vous devez indiquer ou se trouve votre add-in actuel." & vbCrLf & vbCrLf & _
-               "(Cette question ne sera posee qu'une seule fois)", vbInformation
-
-        destPath = SelectAddinPath()
-        If destPath = "" Then
-            Set wsh = Nothing
-            Exit Sub
-        End If
-
-        ' Sauvegarder dans le registre
-        wsh.RegWrite REG_KEY, destPath, "REG_SZ"
+    ' Complement a remplacer : celui en cours d'execution (plus de chemin
+    ' memorise dans le registre depuis le 2026-12-23).
+    destPath = ThisWorkbook.FullName
+    If LCase$(Left$(destPath, 4)) = "http" Then
+        MsgBox "Le complement est charge depuis un dossier synchronise (OneDrive / SharePoint)." & vbCrLf & _
+               "La mise a jour automatique ne peut pas le remplacer : copiez le nouveau fichier a la main.", _
+               vbExclamation, "Mise a jour"
+        Set wsh = Nothing
+        Exit Sub
     End If
 
     ' Confirmation (sauf si deja confirmee)
@@ -91,75 +81,6 @@ Private Sub Update_AddIn_Entry(Optional ByVal skipConfirm As Boolean = False)
     Application.Quit
 End Sub
 
-' ==========================================
-' Detecter automatiquement le chemin de l'add-in
-' Cherche dans les add-ins charges celui qui contient "Obsolescence"
-' Fallback: dossier AddIns par defaut
-' ==========================================
-Private Function DetectAddinPath() As String
-    Dim addin As Workbook
-    Dim addinName As String
-
-    On Error Resume Next
-    DetectAddinPath = ""
-
-    ' Methode 1 : Chercher dans les classeurs ouverts (les add-ins sont des workbooks)
-    For Each addin In Application.Workbooks
-        If LCase(Right(addin.Name, 5)) = ".xlam" Then
-            If InStr(1, addin.Name, "ecosli", vbTextCompare) > 0 Then
-                DetectAddinPath = addin.FullName
-                Exit Function
-            End If
-        End If
-    Next addin
-
-    ' Methode 2 : Chercher dans les add-ins installes
-    Dim ai As addin
-    For Each ai In Application.AddIns
-        If ai.Installed Then
-            If InStr(1, ai.Name, "ecosli", vbTextCompare) > 0 Then
-                If Dir(ai.FullName) <> "" Then
-                    DetectAddinPath = ai.FullName
-                    Exit Function
-                End If
-            End If
-        End If
-    Next ai
-
-    ' Methode 3 : Chercher dans le dossier AddIns par defaut
-    Dim defaultPath As String
-    defaultPath = Environ("APPDATA") & "\Microsoft\AddIns\ecosli.xlam"
-    If Dir(defaultPath) <> "" Then
-        DetectAddinPath = defaultPath
-        Exit Function
-    End If
-
-    On Error GoTo 0
-End Function
-
-Private Function SelectAddinPath() As String
-    Dim initialPath As String
-    Dim result As Variant
-
-    SelectAddinPath = ""
-
-    ' Ouvrir dans le dossier AddIns par defaut
-    initialPath = Environ("APPDATA") & "\Microsoft\AddIns\"
-    On Error Resume Next
-    ChDrive Left(initialPath, 1)
-    ChDir initialPath
-    On Error GoTo 0
-
-    result = Application.GetOpenFilename( _
-        FileFilter:="Add-in Excel (*.xlam), *.xlam", _
-        Title:="Selectionner votre add-in ACTUEL (celui a remplacer)")
-
-    If VarType(result) = vbBoolean Then
-        SelectAddinPath = ""
-    Else
-        SelectAddinPath = CStr(result)
-    End If
-End Function
 
 Private Sub CreateUpdateBatch(ByVal batPath As String, ByVal tempPath As String, ByVal destPath As String)
     Dim ps1Path As String
@@ -216,12 +137,10 @@ Private Sub CreateUpdateBatch(ByVal batPath As String, ByVal tempPath As String,
 End Sub
 
 Public Sub ResetAddinPath()
-    Dim wsh As Object
-    On Error Resume Next
-    Set wsh = CreateObject("WScript.Shell")
-    wsh.RegDelete REG_KEY
-    Set wsh = Nothing
-    MsgBox "Chemin reinitialise. La prochaine mise a jour vous demandera de reselectionner l'add-in.", vbInformation
+    ' Conservee pour compatibilite (macro / bouton existants). Le chemin du
+    ' complement n'est plus memorise dans le registre : la mise a jour cible
+    ' toujours le complement en cours d'execution.
+    MsgBox "Plus necessaire : la mise a jour cible desormais le complement en cours d'execution.", vbInformation
 End Sub
 
 Public Sub CheckForUpdatesOnStartup()
@@ -232,24 +151,11 @@ Public Sub CheckForUpdatesOnStartup()
     Dim wsh As Object
     Dim result As VbMsgBoxResult
 
-    On Error Resume Next
-
-    Set wsh = CreateObject("WScript.Shell")
-
-    ' Recuperer le chemin de l'add-in depuis le registre
-    destPath = wsh.RegRead(REG_KEY)
-
-    ' Si pas configure, detecter automatiquement le chemin de l'add-in
-    If destPath = "" Or Dir(destPath) = "" Then
-        destPath = DetectAddinPath()
-        If destPath <> "" Then
-            ' Sauvegarder dans le registre pour la prochaine fois
-            wsh.RegWrite REG_KEY, destPath, "REG_SZ"
-        Else
-            Set wsh = Nothing
-            Exit Sub
-        End If
-    End If
+    ' Complement a remplacer : celui en cours d'execution (plus de chemin
+    ' memorise dans le registre depuis le 2026-12-23).
+    destPath = ThisWorkbook.FullName
+    ' Complement charge depuis une URL (dossier synchronise) : pas de mise a jour auto.
+    If LCase$(Left$(destPath, 4)) = "http" Then Exit Sub
 
     ' Chemin du fichier source sur SharePoint
     sourcePath = Environ("USERPROFILE") & "\Alstom\DIS Service VBN Pole ISR - Outils Métier ISR\01. BDD SLI\03_OutilsExcel\01_ECOSLI_Prod\ECOSLI_Complement\ecosli.xlam"
@@ -279,7 +185,6 @@ Public Sub CheckForUpdatesOnStartup()
         End If
     End If
 
-    On Error GoTo 0
 End Sub
 
 

@@ -98,9 +98,8 @@ Public Function VerifierFeuilleDATA_ASL(ByVal wb As Workbook, ByRef ws As Worksh
         Exit Function
     End If
 
-    On Error Resume Next
-    Set feuille = wb.Worksheets("DATA_ASL")
-    On Error GoTo 0
+    Set feuille = Nothing
+    If FeuilleExisteDansClasseur(wb, "DATA_ASL") Then Set feuille = wb.Worksheets("DATA_ASL")
 
     If feuille Is Nothing Then
         MsgBox "La feuille 'DATA_ASL' est introuvable dans le classeur '" & wb.Name & "'." & vbCrLf & _
@@ -247,14 +246,12 @@ Private Function TrouverColonne(ByVal ws As Worksheet, ByVal libelle As String, 
 
     Dim cel As Range
 
-    On Error Resume Next
     ' Tentative match exact (xlWhole)
     Set cel = ws.rows(DATA_ASL_HeaderRow).Find(What:=libelle, LookIn:=xlValues, lookat:=xlWhole, MatchCase:=False)
     ' Fallback match partiel (xlPart) - tolere espaces / sauts de ligne / suffixes
     If cel Is Nothing Then
         Set cel = ws.rows(DATA_ASL_HeaderRow).Find(What:=libelle, LookIn:=xlValues, lookat:=xlPart, MatchCase:=False)
     End If
-    On Error GoTo 0
 
     If cel Is Nothing Then
         TrouverColonne = 0
@@ -279,14 +276,12 @@ Private Function DetecterLigneEntete(ByVal ws As Worksheet, ByVal libelleAncre A
 
     Dim cel As Range
 
-    On Error Resume Next
     Set cel = ws.Cells.Find(What:=libelleAncre, LookIn:=xlValues, lookat:=xlWhole, MatchCase:=False, _
                             SearchOrder:=xlByRows, SearchDirection:=xlNext)
     If cel Is Nothing Then
         Set cel = ws.Cells.Find(What:=libelleAncre, LookIn:=xlValues, lookat:=xlPart, MatchCase:=False, _
                                 SearchOrder:=xlByRows, SearchDirection:=xlNext)
     End If
-    On Error GoTo 0
 
     If cel Is Nothing Then
         DetecterLigneEntete = 0
@@ -400,13 +395,11 @@ Public Sub SIRUS_RemplirListViewGeneration()
             ' est niveau ligne, pas par cellule -- MSComctlLib v6 ne supporte
             ' pas le tooltip par sub-item. Hover sur la 1re cellule (DTR)
             ' affiche le texte).
-            On Error Resume Next
             If nProjets > 0 Then
                 li.TooltipText = "Projets connus (" & nProjets & ") :" & vbLf & sListeProjets
             Else
                 li.TooltipText = "Aucun projet connu pour ce DTR"
             End If
-            On Error GoTo 0
 
             Call AjouterSubItemMeQ(li, CalculerMeQDTR_Optim(dictInfoATM_Rows, dtr, "InfoATM", cfgInfoATM))
             Call AjouterSubItemMeQ(li, CalculerMeQDTR_Optim(dictTachesATM_Rows, dtr, "TachesATM", cfgTachesATM))
@@ -491,9 +484,7 @@ Sortie:
     If Err.Number <> 0 Then
         Debug.Print "[" & nomTable & "] ChargerSetDTR_BdD : " & Err.description
     End If
-    On Error Resume Next
     If Not REQSEL Is Nothing Then If REQSEL.State = 1 Then REQSEL.Close
-    On Error GoTo 0
     Set ChargerSetDTR_BdD = dict
 End Function
 
@@ -517,7 +508,6 @@ End Function
 ' valeurs ADO BdD (cellules Excel vides renvoient Null).
 ' =========================================================================
 Private Function NzSafeStr(ByVal v As Variant) As String
-    On Error Resume Next
     If IsNull(v) Then
         NzSafeStr = ""
     ElseIf IsEmpty(v) Then
@@ -527,11 +517,6 @@ Private Function NzSafeStr(ByVal v As Variant) As String
     Else
         NzSafeStr = CStr(v)
     End If
-    If Err.Number <> 0 Then
-        NzSafeStr = ""
-        Err.Clear
-    End If
-    On Error GoTo 0
 End Function
 
 
@@ -598,26 +583,34 @@ Private Function ChargerRowsTableBdD_Optim(ByVal nomTable As String, _
         Next def
     End If
 
+    ' Colonnes reellement presentes en BdD : lecture de la structure seule
+    ' (WHERE 1=0, aucune ligne). Le SELECT cible ne demande que les colonnes du
+    ' config qui existent ; une colonne absente est tracee et vue vide, sans
+    ' faire echouer la requete (remplace l'ancien repli SELECT * sur erreur).
     Dim k As Variant
+    Dim dictChampsBdD As Object
+    Set dictChampsBdD = CreateObject("Scripting.Dictionary")
+    dictChampsBdD.CompareMode = vbTextCompare
+
+    On Error GoTo Sortie
+    Call open_REQSEL("SELECT * FROM [" & nomTable & "] WHERE 1=0")
+    For Each f In REQSEL.Fields
+        dictChampsBdD(f.Name) = True
+    Next f
+    REQSEL.Close
+
     For Each k In dictCols.Keys
-        If LenB(sCols) > 0 Then sCols = sCols & ", "
-        sCols = sCols & "[" & CStr(k) & "]"
+        If dictChampsBdD.Exists(CStr(k)) Then
+            If LenB(sCols) > 0 Then sCols = sCols & ", "
+            sCols = sCols & "[" & CStr(k) & "]"
+        Else
+            Debug.Print "[" & nomTable & "] ChargerRowsTableBdD_Optim : colonne absente en BdD '" & CStr(k) & "'"
+        End If
     Next k
 
     If LenB(sCols) = 0 Then sCols = "*"
     sql = "SELECT " & sCols & " FROM [" & nomTable & "]"
-
-    ' Tentative 1 : SELECT cible. Fallback SELECT * si une colonne est
-    ' rejetee par ACE (ex. nom BdD non aligne avec config).
-    On Error Resume Next
     Call open_REQSEL(sql)
-    If Err.Number <> 0 Then
-        Err.Clear
-        On Error GoTo Sortie
-        Call open_REQSEL("SELECT * FROM [" & nomTable & "]")
-    Else
-        On Error GoTo Sortie
-    End If
     If REQSEL Is Nothing Then GoTo Sortie
     If REQSEL.EOF And REQSEL.BOF Then GoTo Sortie
 
@@ -653,9 +646,7 @@ Sortie:
     If Err.Number <> 0 Then
         Debug.Print "[" & nomTable & "] ChargerRowsTableBdD_Optim : " & Err.description
     End If
-    On Error Resume Next
     If Not REQSEL Is Nothing Then If REQSEL.State = 1 Then REQSEL.Close
-    On Error GoTo 0
     Set ChargerRowsTableBdD_Optim = dict
 End Function
 
