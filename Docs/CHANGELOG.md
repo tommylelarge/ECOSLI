@@ -6,6 +6,67 @@ Format : `[Date] — Auteur — Périmètre`, puis liste des changements par mod
 
 ---
 
+## 2026-12-23 (suite) — SIRUS : revue des critères MeQ de la ListView Generation, table par table
+
+Session focus : Thomas revoit les pourcentages affichés dans la `ListView_Generation` à l'ouverture d'ECOSLI. Revue table par table dans l'ordre des colonnes : ATM-Info (confirmée sans changement), ATM-Tâche (refonte ci-dessous), puis EMMST et Produit (à venir).
+
+Commits : `d7cab3f`.
+
+**Point de rollback** : `8ba2eab` (dernier commit avant la revue MeQ).
+
+### ATM-Info — aucun changement
+
+Matrice confirmée : `DTR_INFOATM` et `HARD/SOFT` obligatoires, sans condition. C'est ce que le code faisait déjà.
+
+### Commit `d7cab3f` — Matrice MeQ TachesATM (obligations + conformité du contenu)
+
+Constats avant refonte :
+- Les règles Description et Outillage comparaient le rang à `3.` / `2.1`, alors que la BdD stocke `3-1` / `2-1` (cf. `B_ATM_V1`). Elles n'étaient donc jamais vraies.
+- La règle Outillage lisait le Node type Produit, absent des lignes `Taches_ATM` chargées par la ListView.
+- PREPROD ne contient aucune règle TachesATM supplémentaire (modules SIRUS plus anciens que PROD) : rien à récupérer.
+
+`G_SIRUS_Regles.bas` :
+- `SIRUS_RegleObligatoire` route la table TachesATM vers la nouvelle `EstObligatoire_TachesATM` ; les 3 anciens `Case "TachesATM|…"` sont retirés.
+- **`EstObligatoire_TachesATM`** (Private) :
+  - `CriteresDimensionnels_TACHEATM` : obligatoire si la description évoque un serrage au couple (`Torque Tighten`, `Serrer au couple`) ou de la visserie (`Screw`, `Unscrew`, `Visser`, `Dévisser`, `Bolts`, `éléments de fixation`, `fixing elements`).
+  - `OutillageSpecifique_TACHEATM` : rang `2-1` ou `5-1` et Node type Produit = `SRU` (auparavant SRU / SRUNR / ASSEMBLY).
+  - `PiecedeRechangeConsommable_TACHEATM` : `HARD/SOFT` = `HARD` et rang `4-1`.
+  - `NbOperateurs_TACHEATM`, `TempsEstimeHeures_TACHEATM` : obligatoires si la description contient une action.
+- **`SIRUS_RegleConformite`** (Public, nouvelle) : contrôle le contenu. Critères dimensionnels : `N.m` attendu si couple, `M` + chiffre si visserie. Nb opérateurs et Temps estimé : doivent être vides si la description vaut `To be completed by integrator`, `A compléter par l'intégrateur` ou `NA`.
+- Helpers privés : `RangNormalise_TachesATM` (tolère `2.1` → `2-1`), `SansAccentsE`, `DescriptionEvoqueCouple`, `DescriptionEvoqueVisserie`, `DescriptionEstSansAction`, `DescriptionContientAction`, `ContientDiametreVis`.
+- Tests : `Test_Regle_TachesATM_MatriceMeQ` (18 vérifications `[OK]` / `[KO]`) remplace `Test_Regle_TachesATM_DescriptionRang3` et `Test_Regle_TachesATM_TorqueTighten` ; `Test_Regle_Toutes` mis à jour.
+
+`G_SIRUS_Analyse.bas` :
+- `SIRUS_MeQLigne` : un obligatoire ne compte comme rempli que s'il est non vide **et** conforme ; un champ non obligatoire mais non conforme ajoute 1 au dénominateur.
+- `EvaluerChampLigne` (analyse de feuille SIRUS) : nouvelle alerte « Cas 2 bis » de conformité, et le poids n'est acquis que si le champ est conforme.
+
+`G_SIRUS_PBS.bas` (`CalculerMeQDTR_Optim`) :
+- Pour TachesATM, injection du Node type Produit dans chaque ligne de tâche depuis `dictProduit_Rows` avant l'appel à `SIRUS_MeQLigne`.
+
+`G_SIRUS_Config.bas` (`PeuplerTachesATM`) :
+- `Description` : `Conditionnel` → `Oui`.
+- `Critere Nm` renommé `Criteres dimensionnels`, type `Nombre` → `Texte`.
+- `Outillage standard` : `Conditionnel` → `Non` (plus compté).
+- 3 nouveaux champs `Conditionnel` : `PiecedeRechangeConsommable_TACHEATM`, `NbOperateurs_TACHEATM`, `TempsEstimeHeures_TACHEATM`. Conséquence : 3 colonnes de plus dans les feuilles `SIRUS_TachesATM_*`.
+- `SIRUS_CONFIG_VERSION` : `2026-10-23-v6` → `2026-12-23-v7` (rebuild automatique du config au prochain lancement).
+
+Choix d'implémentation à valider par Thomas :
+- Un champ « qui doit être vide » ne pénalise le pourcentage que lorsqu'il est rempli (il n'est pas compté quand il est correctement vide).
+- Le diamètre de vis accepte `M` ou `m` suivi d'un chiffre.
+- Limite connue : l'analyse d'une feuille `SIRUS_TachesATM_*` n'a pas le Node type Produit, la règle Outillage spécifique n'y est pas évaluée.
+
+Doc : `Docs/SIRUS_REGLES.md` complété (sections Table InfoATM, Table TachesATM, conformité dans la formule MeQ).
+
+### À tester en VBE
+
+1. Pull du commit `d7cab3f`. Ré-importer `G_SIRUS_Regles.bas`, `G_SIRUS_Analyse.bas`, `G_SIRUS_PBS.bas`, `G_SIRUS_Config.bas`. Débogage → Compiler.
+2. Lancer `Test_Regle_TachesATM_MatriceMeQ` : les 18 lignes doivent afficher `[OK]`.
+3. Lancer `Test_DiagnostiquerEcartsConfig_Toutes` : TachesATM doit remonter 0 colonne absente (valide les 3 nouveaux noms de colonnes en BdD TRAVAIL).
+4. Ouvrir ECOSLI (Ctrl+W) sur un projet : le config doit se reconstruire (version v7), puis comparer la colonne ATM-Tâche à la main sur 2 ou 3 DTR, dont un SRU avec tâches 2-1 / 5-1 et un DTR avec une tâche « To be completed by integrator ».
+5. Non-régression : colonnes ATM-Info, EMMST et Produit inchangées.
+
+---
+
 ## 2026-12-23 — Providor PM : Maintenance level + EMMST : fiche Dataplug adapter + nouveau dossier de mise à jour auto
 
 Session focus : deux remarques utilisateurs. (1) La colonne `Maintenance level` de la feuille `Preventive maintenance` du Providor n'était pas remplie (elle l'était déjà en BS et CM). (2) Le Dataplug adapter, outillage posé en dur dans la `Tool List` du Providor, n'avait pas de fiche EMMST puisqu'il n'est pas dans la PBS.

@@ -20,6 +20,7 @@ Pour chaque ligne de la feuille d'analyse, et pour chaque champ du config :
 - `nbRempli` = nombre de ces obligatoires effectivement remplis.
 - **Source unique de vérité** : `G_SIRUS_Regles.SIRUS_MeQLigne(ligneDict, sTable, configCol)`. Renvoie `{nbObl, nbRempli, taux, manquants}` où `manquants` est une Collection de `SIRUS_Champ_Config`.
 - `PoidsMeQ` du config **n'est plus utilisé** pour le calcul (poids uniforme retenu, décision Thomas Q5 2026-07-07).
+- **Conformité du contenu (depuis 2026-12-23)** : `G_SIRUS_Regles.SIRUS_RegleConformite(sTable, sColonneBdD, ligne)` renvoie `""` si le contenu est conforme, sinon un libellé. Un champ obligatoire rempli mais non conforme compte comme **non rempli**. Un champ non obligatoire mais non conforme (ex. champ qui doit rester vide) ajoute **1 au dénominateur** sans rien ajouter au numérateur. Seule la table TachesATM a des règles de conformité à ce jour.
 
 Appelée depuis 2 chemins avec garantie de résultat identique pour un même DTR :
 - **ListView Generation** → `G_SIRUS_PBS.CalculerMeQDTR_Optim` cumule `nbObl/nbRempli` sur les rows du DTR (tables multi-rows type TachesATM).
@@ -278,9 +279,57 @@ Sortie :
 
 ---
 
+## Table InfoATM
+
+Matrice MeQ confirmée par Thomas le 2026-12-23 (aucun changement de code) : 2 champs obligatoires, sans condition.
+
+| Champ | ColonneBdD | Règle |
+|---|---|---|
+| DTR | `DTR_INFOATM` | Toujours obligatoire |
+| HARD/SOFT | `HARD/SOFT` | Toujours obligatoire |
+
+Les 6 autres champs du config (Descriptif FR/EN, Plan, Réparabilité, Poids, Temps générique) sont `Auto` ou `Herite` : jamais comptés.
+
+---
+
+## Table TachesATM
+
+Matrice MeQ validée par Thomas le 2026-12-23. Règles dans `G_SIRUS_Regles.EstObligatoire_TachesATM` (obligation) et `SIRUS_RegleConformite` (contenu). Test : `Test_Regle_TachesATM_MatriceMeQ`.
+
+### Champs toujours obligatoires (`Obligatoire = "Oui"`)
+
+`DTR_TACHEATM`, `Langue_TACHEATM`, `Rang_TACHEATM`, `HARD/SOFT`, `Description_TACHEATM`.
+
+### Champs conditionnels
+
+| ColonneBdD | Obligatoire si | Contenu attendu |
+|---|---|---|
+| `CriteresDimensionnels_TACHEATM` | La description évoque un serrage au couple **ou** de la visserie | `N.m` si couple ; `M` + chiffre (ex. `M4`) si visserie ; les deux si les deux |
+| `OutillageSpecifique_TACHEATM` | Rang `2-1` ou `5-1` **et** Node type Produit = `SRU` | Non vide |
+| `PiecedeRechangeConsommable_TACHEATM` | `HARD/SOFT` = `HARD` **et** Rang `4-1` | Non vide |
+| `NbOperateurs_TACHEATM` | La description contient une action | Non vide ; **doit être vide** si description sans action |
+| `TempsEstimeHeures_TACHEATM` | La description contient une action | Non vide ; **doit être vide** si description sans action |
+
+`OutillageStandard_TACHEATM` reste dans le config mais n'est plus compté (`Obligatoire = "Non"`).
+
+### Définitions
+
+- **Serrage au couple** : la description contient `Torque Tighten` ou `Serrer au couple` (insensible à la casse).
+- **Visserie** : la description contient `screw` (couvre `Unscrew`), `visser` (couvre `Dévisser`), `bolts`, `éléments de fixation` ou `fixing elements` (insensible à la casse et aux accents sur le e).
+- **Description sans action** : `To be completed by integrator`, `A compléter par l'intégrateur` ou `NA` (insensible à la casse et aux accents, point final toléré).
+- **Description avec action** : non vide et différente d'une description sans action.
+- **Diamètre de vis** : `M` ou `m` suivi d'un chiffre, non précédé d'une lettre, d'un chiffre ou d'un point (pour ne pas confondre avec `N.m`).
+- **Rang** : la BdD stocke les rangs avec un tiret (`2-1`). Une saisie `2.1` est normalisée en `2-1` avant comparaison. Les anciennes règles comparaient à `2.1` / `3.` et n'étaient donc jamais vraies.
+
+### Node type Produit dans la ListView
+
+La table `Taches_ATM` ne contient pas le Node type. `G_SIRUS_PBS.CalculerMeQDTR_Optim` l'injecte dans chaque ligne de tâche depuis le cache Produit (`dictProduit_Rows`) avant d'appeler `SIRUS_MeQLigne`. **Limite connue** : l'analyse d'une feuille `SIRUS_TachesATM_*` ne fait pas cette injection, la règle Outillage spécifique n'y est donc pas évaluée.
+
+---
+
 ## Tables non encore documentées
 
-Les règles des tables InfoATM, TachesATM, EMMST, ProjetSLI sont dans `G_SIRUS_Regles.bas` (Phase 2 MVP — 10 règles) et `G_SIRUS_Config.bas` (`Peupler*`). À documenter ici au fur et à mesure de l'enrichissement (cf. roadmap Phase 2.1).
+Les règles des tables EMMST et ProjetSLI sont dans `G_SIRUS_Regles.bas` (Phase 2 MVP — 10 règles) et `G_SIRUS_Config.bas` (`Peupler*`). À documenter ici au fur et à mesure de l'enrichissement (cf. roadmap Phase 2.1).
 
 ---
 
