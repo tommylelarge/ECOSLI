@@ -77,6 +77,8 @@ Feuilles annexes : `Liste choix` / `Choices list`, `acteurs` / `Acteurs` / `acto
 
 Naming sortie : `<Projet_Abrev>_EMMST_<Revision>.xlsx` (FR) ou `<Projet_Abrev>_PHLST_<Revision>.xlsx` (EN).
 
+**Fiche Dataplug adapter (depuis 2026-12-23)** : si une désignation de la PBS contient `DATAPLUG` sans contenir `GES`, une fiche supplémentaire est générée pour l'outillage Dataplug adapter (`DTR_DATAPLUG_ADAPTER` = `DTR0000222700`, constante dans `Z_Variables.bas`, la même que celle posée en dur dans la `Tool List` du Providor). Elle apparaît en dernière ligne du sommaire avec le sous-système `Outillage` (FR) / `Tooling` (EN) et suit le process standard (statut `A creer` si le DTR est absent de la table EMMST). Une seule fiche quel que soit le nombre de lignes Dataplug ; aucune si le DTR est déjà dans la PBS.
+
 ---
 
 ## Providor (LCC)
@@ -95,7 +97,7 @@ Feuilles manipulées par `D_Providor_Main.bas` + `D_Providor_TNR.bas` :
 | `Breakdown structure` | PBS / arborescence produit | `D_Providor_BreakDownStructure` |
 | `Material list` | Liste matière (Spares / Repairs) | `D_Providor_Main` |
 | `Reliability & Corr. maintenance` | MTBF + maintenance corrective | `D_Providor_Main` |
-| `Preventive maintenance` | Tâches préventives | `D_Providor_Maintenance` |
+| `Preventive maintenance` | Tâches préventives (dont `Maintenance level` dérivé du Node Type depuis 2026-12-23 — l'en-tête doit exister en ligne 3 du template) | `D_Providor_Maintenance` |
 | `Skill List` | Niveaux de qualification | `D_Providor_Main` |
 | `Tool List` | Outillage | `D_Providor_Main` |
 | `LCC Calculation` | Activation finale + lecture `P18` pour TNR | `D_Providor_Main` / `D_Providor_TNR` |

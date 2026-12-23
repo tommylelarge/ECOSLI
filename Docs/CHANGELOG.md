@@ -6,6 +6,57 @@ Format : `[Date] — Auteur — Périmètre`, puis liste des changements par mod
 
 ---
 
+## 2026-12-23 — Providor PM : Maintenance level + EMMST : fiche Dataplug adapter
+
+Session focus : deux remarques utilisateurs. (1) La colonne `Maintenance level` de la feuille `Preventive maintenance` du Providor n'était pas remplie (elle l'était déjà en BS et CM). (2) Le Dataplug adapter, outillage posé en dur dans la `Tool List` du Providor, n'avait pas de fiche EMMST puisqu'il n'est pas dans la PBS.
+
+Commits : `5003513`, `ad6101b`.
+
+**Point de rollback** : `c3bff8a` (dernier état stable avant cette session).
+
+### Commit `5003513` — Providor PM : remplissage du Maintenance level
+
+`Z_Variables.bas` :
+- `Type pm_col` : nouveau champ `MaintenanceLevel As Integer`.
+
+`D_Providor_Utilitaires.bas` (`InitialiserCadrageColonnes`) :
+- Cadrage `pm_col.MaintenanceLevel` par `Find` de l'en-tête `"Maintenance level"` (`xlWhole`) sur la ligne 3 de PM. Si l'en-tête est absent du template, la génération s'arrête sur cette ligne (choix assumé : les templates Providor évoluent rarement).
+
+`D_Providor_Maintenance.bas` (`InsererLigneHARD`, `InsererLigneSOFT`) :
+- Pose `NodeTypeToLevel(NzStr(tNodeType(index, 1)))` dans `pm_col.MaintenanceLevel` : même règle que BS et CM (LRU / LRUNR → 3, SRU / SRUNR → 4, autre → 3).
+- La ligne SOFT prend le même niveau que la ligne HARD du même DTR (même index PBS).
+
+Encoding préservé (`Z_Variables` et `D_Providor_Utilitaires` en cp1252, `D_Providor_Maintenance` en UTF-8 sans BOM) : patch Python byte-à-byte, texte inséré ASCII pur, CRLF conservés.
+
+### Commit `ad6101b` — EMMST : fiche supplémentaire Dataplug adapter
+
+`Z_Variables.bas` :
+- `Public Const DTR_DATAPLUG_ADAPTER As String = "DTR0000222700"` et `Public Const DES_DATAPLUG_ADAPTER As String = "DATAPLUG ADAPTER"` : source unique pour Providor et EMMST.
+
+`D_Providor_Finalisation.bas` (`remplissage_skillAndcontrolSheets`) :
+- La requête prix et le `PartNumber` de la Tool List utilisent `DTR_DATAPLUG_ADAPTER` au lieu du DTR en dur. Comportement inchangé.
+
+`C_EMMST_Main.bas` :
+- `RecupererDonneesPBS_EMMST` appelle la nouvelle Sub `AjouterLigneDataplugAdapter_EMMST` après la lecture des 4 colonnes PBS.
+- **`AjouterLigneDataplugAdapter_EMMST`** (Private, nouvelle section en fin de module) : parcourt la PBS ; si une désignation (mise en forme, repli sur désignation PBS si vide ou `NA`) contient `DATAPLUG` sans contenir `GES` (insensible à la casse), ajoute une ligne virtuelle N+1 à `tDTR` / `tDES_PBS` / `tDES_MEF` / `tSS` : DTR Dataplug adapter, désignation `DATAPLUG ADAPTER`, sous-système `Outillage` (FR) ou `Tooling` (EN).
+- Une seule ligne ajoutée quel que soit le nombre de lignes Dataplug. Aucun ajout si le DTR Dataplug adapter est déjà dans la PBS.
+- **`AjouterLigneTableau_EMMST`** (Private Function) : recopie un tableau `(1 To N, 1 To 1)` en `(1 To N + 1, 1 To 1)` (`ReDim Preserve` ne peut pas étendre la 1ère dimension).
+- Le reste du pipeline est inchangé : la ligne supplémentaire passe par le process standard (ligne de sommaire, feuille `DTR0000222700_Outi` / `_Tool`, statut `A creer` si le DTR est absent de la table EMMST, lien hypertexte).
+
+Les tableaux étendus ne fuient pas vers le Providor : `RecupererDonneesPBS_Providor` relit ses propres colonnes à chaque génération.
+
+### À tester en VBE
+
+1. Pull des commits `5003513` + `ad6101b`.
+2. Ré-importer `Z_Variables.bas`, `D_Providor_Utilitaires.bas`, `D_Providor_Maintenance.bas`, `D_Providor_Finalisation.bas`, `C_EMMST_Main.bas`. Puis Débogage → Compiler.
+3. **Providor** : générer sur un projet avec des lignes PM HARD et SOFT. La colonne `Maintenance level` de PM doit valoir 3 pour un LRU, 4 pour un SRU, et être identique sur les lignes HARD et SOFT d'un même DTR. Comparer avec la colonne `Maintenance level` de BS pour le même DTR.
+4. **Providor, non-régression** : la Tool List affiche toujours `DATAPLUG ADAPTER` / `DTR0000222700` avec son prix.
+5. **EMMST, PBS avec Dataplug** (désignation contenant `DATAPLUG` hors `GES`) : une ligne supplémentaire en fin de sommaire (DTR `DTR0000222700`, `DATAPLUG ADAPTER`, `Outillage`), une feuille `DTR0000222700_Outi` remplie ou marquée `A creer`, lien hypertexte fonctionnel. Tester aussi en EN (`Tooling`).
+6. **EMMST, PBS avec uniquement `GES DATAPLUG`** ou sans Dataplug : aucune ligne ni feuille supplémentaire, livrable identique à avant.
+7. **EMMST, PBS avec plusieurs lignes Dataplug** : une seule fiche Dataplug adapter.
+
+---
+
 ## 2026-11-09 (soir) — Providor : rollback ciblé ID_PBS → MTBF_Corr uniquement + Ctrl+W restauré via OnKey + accents cp1252 restaurés
 
 Session focus : (1) le raccourci Ctrl+W ne fonctionnait plus après ré-import VBE (perte de l'attribut procédure `VB_ProcData.VB_Invoke_Func`), (2) les accents des chemins SharePoint/OneDrive étaient corrompus en U+FFFD dans Z_Variables.bas, (3) l'ID_PBS introduit le matin créait des non-régressions sur les feuilles Providor autres que la MTBF Corr.
