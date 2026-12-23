@@ -77,6 +77,8 @@ Feuilles annexes : `Liste choix` / `Choices list`, `acteurs` / `Acteurs` / `acto
 
 Naming sortie : `<Projet_Abrev>_EMMST_<Revision>.xlsx` (FR) ou `<Projet_Abrev>_PHLST_<Revision>.xlsx` (EN).
 
+**Une seule fiche par DTR (depuis 2026-12-23)** : un DTR présent sur plusieurs lignes de la PBS n'a qu'une fiche, générée à sa première occurrence (hors lignes support / frame). Le sommaire garde une ligne par ligne de PBS ; les occurrences suivantes reprennent le statut de la première et pointent vers la même fiche. Exceptions, une fiche par ligne : DTR vide ou contenant `TBD`. Helper : `C_EMMST_Main.CleDedoublonnage_EMMST`.
+
 **Fiche Dataplug adapter (depuis 2026-12-23)** : si une désignation de la PBS contient `DATAPLUG` sans contenir `GES`, une fiche supplémentaire est générée pour l'outillage Dataplug adapter (`DTR_DATAPLUG_ADAPTER` = `DTR0000222700`, constante dans `Z_Variables.bas`, la même que celle posée en dur dans la `Tool List` du Providor). Elle apparaît en dernière ligne du sommaire avec le sous-système `Outillage` (FR) / `Tooling` (EN) et suit le process standard (statut `A creer` si le DTR est absent de la table EMMST). Une seule fiche quel que soit le nombre de lignes Dataplug ; aucune si le DTR est déjà dans la PBS.
 
 ---

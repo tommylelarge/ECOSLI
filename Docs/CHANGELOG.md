@@ -6,6 +6,39 @@ Format : `[Date] — Auteur — Périmètre`, puis liste des changements par mod
 
 ---
 
+## 2026-12-23 (fin, suite) — EMMST : une seule fiche par DTR
+
+Session focus : Thomas demande que le script EMMST ne génère plus plusieurs fois la même fiche quand un DTR apparaît sur plusieurs lignes de la PBS.
+
+Commits : `ff22d99`.
+
+### Commit `ff22d99` — EMMST : une seule fiche par DTR
+
+`C_EMMST_Main.bas` :
+- **`GenererFichesEMMST`** : deux dictionnaires (clé DTR → ligne PBS de la première occurrence, clé DTR → feuille générée). Si le DTR a déjà sa fiche, aucune feuille n'est créée : la ligne du sommaire reprend le statut de la première occurrence (colonne F) et son lien hypertexte pointe vers la fiche existante.
+- Nouveau helper privé **`CleDedoublonnage_EMMST(vDTR)`** : DTR en majuscules sans espaces autour ; renvoie `""` (pas de dédoublonnage) pour un DTR vide ou contenant `TBD`.
+- Nouveau test `Test_CleDedoublonnage_EMMST` (7 vérifications).
+
+Comportement :
+- Le sommaire garde une ligne par ligne de PBS.
+- Un même DTR dans deux sous-systèmes différents n'a plus qu'une fiche, nommée d'après le sous-système de sa première occurrence.
+- Les lignes support / frame restent à `NA` et ne comptent pas comme première occurrence.
+- Les suffixes ` (2)`, ` (3)` des noms de feuilles ne servent plus que pour les DTR vides ou `TBD`.
+
+Hypothèse à valider par Thomas : les DTR vides ou contenant `TBD` gardent une fiche par ligne (équipements différents partageant un DTR provisoire).
+
+Doc : `Docs/TEMPLATES.md` (section EMMST / PHLST).
+
+### À tester en VBE (EMMST dédoublonnage)
+
+1. Pull du commit `ff22d99`. Ré-importer `C_EMMST_Main.bas`. Débogage → Compiler.
+2. Lancer `Test_CleDedoublonnage_EMMST` : 7 lignes `[OK]`.
+3. Générer l'EMMST sur une PBS contenant un DTR en double : une seule feuille pour ce DTR, les deux lignes du sommaire portent le même lien et le même statut.
+4. PBS avec des lignes `TBD` : une fiche par ligne, comme avant.
+5. Non-régression : PBS sans doublon, fiche Dataplug adapter, lignes support / frame à `NA`.
+
+---
+
 ## 2026-12-23 (fin) — Version 1.103 : module de versionning `A_0_Version`
 
 Session focus : Thomas valide l'ensemble des évolutions du jour (« on garde ça comme ça, on peut déployer à tout le monde ») et demande de versionner le module de suivi des versions qu'il a créé sur son PC Alstom.
