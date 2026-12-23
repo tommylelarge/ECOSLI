@@ -6,6 +6,61 @@ Format : `[Date] — Auteur — Périmètre`, puis liste des changements par mod
 
 ---
 
+## 2026-12-23 (fin, suite 2) — Retrait de tous les `On Error Resume Next` du code PROD
+
+Session focus : un test de mise à jour automatique sur un poste utilisateur n'affichait pas la fenêtre « Mise à jour disponible ». Cause trouvée par Thomas en pas à pas : dans le complément installé, le `MsgBox` de `CheckForUpdatesOnStartup` levait une erreur 13 (un `&` à la place d'une virgule avant `vbQuestion + vbYesNo`), avalée par un `On Error Resume Next`. Thomas demande de retirer tous les `On Error Resume Next` du code PROD pour que les erreurs soient visibles.
+
+Commits : `76d6f32`.
+
+### Commit `76d6f32` — PROD : retrait de tous les `On Error Resume Next`
+
+110 occurrences retirées dans 23 fichiers. Environ 80 sont de simples retraits ; une trentaine servaient de test (feuille présente, fichier à supprimer, champ présent...) et sont réécrites sans gestion d'erreur.
+
+`F_FonctionsGlobales.bas` — nouveaux helpers publics :
+- **`FeuilleExisteDansClasseur(wb, sNom)`** : remplace les `On Error Resume Next` + `Set ws = wb.Worksheets(nom)` (15 endroits).
+- **`SupprimerFichierSiExiste(sChemin)`** : remplace les `On Error Resume Next` + `Kill` (7 endroits). Une suppression qui échoue lève une erreur.
+- **`ChampExisteRecordset(rs, sNom)`** : test de présence d'un champ ADO.
+- `Test_HelpersSansOnError` (6 vérifications).
+- `FichierDisponible` : test d'existence par `FileSystemObject` avant `GetAttr`. `ControlExists` : parcours de `uf.Controls` au lieu de `CallByName` sous gestion d'erreur. `ClearOneControl` : le `Case Else` qui tentait `c.Value = Empty` sur n'importe quel contrôle est remplacé par un cas explicite `OptionButton` / `ToggleButton`. `BuildUpdateSqlFromArray` / `BuildInsertSqlFromArray` : `If IsObject(val) Then val = val.Value`.
+
+`A_2_ModUpdate.bas` — changement de fonctionnement :
+- Le complément à remplacer est désormais **`ThisWorkbook.FullName`** (le complément en cours d'exécution). La clé de registre `HKCU\Software\AlstomSLI\AddinPath` n'est plus lue ni écrite : sa lecture exigeait une gestion d'erreur (clé absente à la première utilisation).
+- `DetectAddinPath` et `SelectAddinPath` supprimées. `ResetAddinPath` conservée (macro éventuellement liée à un bouton) mais n'affiche plus qu'un message.
+- Si le complément est chargé depuis une URL (dossier synchronisé), la vérification au démarrage ne fait rien et le bouton du ruban affiche un message.
+- Le `MsgBox` de `CheckForUpdatesOnStartup` du dépôt était déjà correct ; le bug venait d'une ligne « Dernieres modifications » présente seulement dans le classeur de développement.
+
+`G_SIRUS_PBS.bas` :
+- **`ChargerRowsTableBdD_Optim`** : l'ancien repli « SELECT ciblé, puis `SELECT *` si erreur » est remplacé par une lecture de la structure de la table (`SELECT * ... WHERE 1=0`), puis un SELECT ciblé limité aux colonnes existantes. Une colonne du config absente en BdD est tracée dans la fenêtre Exécution et vue vide.
+- `NzSafeStr`, `TrouverColonne`, `DetecterLigneEntete`, tooltip de la ListView, fermetures de Recordset : retrait simple.
+
+`G_SIRUS_Generation.bas` : `PreRemplirDepuisBdD` teste `ChampExisteRecordset` au lieu de lire le champ sous gestion d'erreur ; suppression de feuille de diagnostic précédée d'un test d'existence ; retrait simple autour de `Validation.Add`, `VerticalAlignment`, `Close_CONN`.
+
+`G_SIRUS_Analyse.bas` : `SIRUS_GetDTRFromBdD` dédoublonne par dictionnaire (au lieu de `col.Add` sous gestion d'erreur) ; `SIRUS_IsDecimal` teste `IsNumeric` avant `CDbl` ; `SafeCStrAnalyse` sans filet.
+
+`G_SIRUS_UserForm.bas` (30 occurrences), `G_SIRUS_ATMAP.bas`, `G_SIRUS_Config.bas`, `G_SIRUS_Extraction.bas`, `G_SIRUS_Regles.bas` : tests de feuille et `Kill` remplacés par les helpers, retrait simple ailleurs.
+
+Modules historiques (retrait simple sauf mention) :
+- `D_Providor_BreakDownStructure.bas`, `D_Providor_Maintenance.bas` : les procédures `remplissage_BreakdownStructure`, `remplissage_MaterialList`, `remplissage_corr`, `remplissage_prev` tournaient entièrement sous `On Error Resume Next`. `AddCommentML` teste `Comment Is Nothing` avant `AddComment`.
+- `D_Providor_Main.bas` (mode test : `DS1` posé seulement si `DATA_ASL` existe), `D_Providor_TNR.bas`.
+- `B_ATM_V1.bas` (`IsNumeric` avant `CInt` sur le rang 3-x), `B_ATM_V2.bas` (copie du template).
+- `E_Extraction_Main.bas`, `E_Extraction_ATM.bas`, `E_Extraction_ATM_Tolerant.bas`, `E_Extraction_EMMST.bas` : fermeture des Recordsets conditionnée à leur état ; dans la version tolérante, un `On Error Resume Next` posé dans la boucle masquait toutes les erreurs à partir de la première fiche.
+- `F_Progression.bas`, `A_1_ModEvents.bas`, `Forms/UserForm.frm`.
+
+Risque assumé : des erreurs jusque-là silencieuses (surtout Providor et Extraction) vont maintenant interrompre le traitement avec la boîte d'erreur VBA. C'est l'objectif, mais cela demande une campagne de test avant déploiement général.
+
+Non traité : les `On Error GoTo Sortie` des modules SIRUS (une vingtaine), qui renvoient vers un `MsgBox` ou un `Debug.Print`.
+
+### À tester en VBE (retrait On Error Resume Next)
+
+1. Pull du commit `76d6f32`. Ré-importer les 22 modules et `UserForm.frm`. Débogage → Compiler (indispensable : 23 fichiers touchés).
+2. Lancer `Test_HelpersSansOnError` : 6 lignes `[OK]`.
+3. Démarrage d'Excel avec le complément installé : pas d'erreur ; avec un `ecosli.xlam` plus récent dans le dossier SharePoint, la fenêtre « Mise à jour disponible » apparaît. Tester aussi le bouton de mise à jour du ruban.
+4. Ctrl+W : la ListView Generation affiche les mêmes pourcentages et les mêmes Source Prix qu'avant. Regarder la fenêtre Exécution : lignes « colonne absente en BdD » éventuelles.
+5. Une génération complète de chaque livrable sur une PBS réelle : ATM V1, ATM V2, EMMST, Providor (avec préventif). Toute boîte d'erreur VBA est une erreur auparavant masquée : noter la ligne.
+6. Extraction ATM et EMMST, puis SIRUS : Générer / Analyser / pré-remplissage Modifier / Envoyer.
+
+---
+
 ## 2026-12-23 (fin, suite) — EMMST : une seule fiche par DTR
 
 Session focus : Thomas demande que le script EMMST ne génère plus plusieurs fois la même fiche quand un DTR apparaît sur plusieurs lignes de la PBS.
