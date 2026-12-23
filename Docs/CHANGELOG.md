@@ -6,6 +6,27 @@ Format : `[Date] — Auteur — Périmètre`, puis liste des changements par mod
 
 ---
 
+## 2026-12-23 (fin) — Version 1.103 : module de versionning `A_0_Version`
+
+Session focus : Thomas valide l'ensemble des évolutions du jour (« on garde ça comme ça, on peut déployer à tout le monde ») et demande de versionner le module de suivi des versions qu'il a créé sur son PC Alstom.
+
+Commits : `4f31cee`.
+
+### Commit `4f31cee` — Nouveau module `A_0_Version.bas`
+
+`PROD/Modules/A_0_Version.bas` (nouveau, créé par Thomas, contenu repris tel quel) :
+- Module de commentaires uniquement : historique des versions du complément (1.1, 1.101, 1.102, 1.103) avec la date et le résumé de chaque version.
+- Version courante : **1.103** (23/12/2026) — fiche EMMST Data Plug Adapter, Maintenance level Providor.
+- Encodage cp1252 + CRLF (format d'un export VBE). Les accents du texte d'origine sont conservés.
+
+À savoir :
+- Le numéro affiché en haut à droite de la fenêtre ECOSLI (`Version : 1.103`) n'est pas dans le code : c'est un libellé du UserForm, à mettre à jour dans le concepteur VBE à chaque nouvelle version.
+- La version 1.103 embarque aussi des évolutions non listées dans le module : nouveau dossier de mise à jour automatique, matrices MeQ TachesATM / EMMST / Produit v0.3, ListView Generation à 8 colonnes.
+
+**État de référence** : `8d62008` (dernier commit de code validé par Thomas avant déploiement général).
+
+---
+
 ## 2026-12-23 (suite) — SIRUS : revue des critères MeQ de la ListView Generation, table par table
 
 Session focus : Thomas revoit les pourcentages affichés dans la `ListView_Generation` à l'ouverture d'ECOSLI. Revue table par table dans l'ordre des colonnes : ATM-Info (confirmée sans changement), ATM-Tâche (refonte ci-dessous, validée en VBE par Thomas : 18 tests OK, 0 colonne absente), EMMST (refonte ci-dessous, validée en VBE), Produit (refonte ci-dessous).
