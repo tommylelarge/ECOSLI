@@ -82,12 +82,10 @@ Public Sub SIRUS_ConfigListViewGeneration()
     lv.ColumnHeaders.Add , , "ATM - Taches", 80
     lv.ColumnHeaders.Add , , "EMMST", 60
     lv.ColumnHeaders.Add , , "Produit", 60
-    lv.ColumnHeaders.Add , , "Qualite Prix Spare", 130
-    lv.ColumnHeaders.Add , , "Source Ecart Spare", 100
-    lv.ColumnHeaders.Add , , "Source Manque Spare", 130
-    lv.ColumnHeaders.Add , , "Qualite Prix Repair", 130
-    lv.ColumnHeaders.Add , , "Source Ecart Repair", 100
-    lv.ColumnHeaders.Add , , "Source Manque Repair", 130
+    ' Prix a date + reference catalogue, lus dans la feuille Produit de la BdD
+    ' (colonnes alimentees par formule depuis Produit_SnapShotPrix).
+    lv.ColumnHeaders.Add , , "Source Prix Spare", 220
+    lv.ColumnHeaders.Add , , "Source Prix Repair", 220
 
 End Sub
 ' ============================================================

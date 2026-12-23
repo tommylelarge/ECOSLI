@@ -307,12 +307,12 @@ End Function
 '   Col 4  : ATM-Tache  - % MeQ (moyenne sur toutes les taches du DTR)
 '   Col 5  : EMMST      - % MeQ
 '   Col 6  : Produit    - % MeQ
-'   Col 7  : Qualite Prix Spare
-'   Col 8  : Source Ecart Spare
-'   Col 9  : Source Manque Spare
-'   Col 10 : Qualite Prix Repair
-'   Col 11 : Source Ecart Repair
-'   Col 12 : Source Manque Repair
+'   Col 7  : Source Prix Spare  - prix a date + reference catalogue
+'   Col 8  : Source Prix Repair - prix a date + reference catalogue
+'
+' Les 6 colonnes Qualite Prix / Source Ecart / Source Manque (Spare et
+' Repair) ont ete retirees de l'affichage le 2026-12-23. EvaluerQualitePrix
+' et son test restent disponibles dans ce module.
 '
 ' MeQ = champs Obligatoire="Oui" remplis / champs Obligatoire="Oui" attendus,
 ' + Conditionnels evalues via SIRUS_RegleObligatoire (G_SIRUS_Regles).
@@ -335,8 +335,6 @@ Public Sub SIRUS_RemplirListViewGeneration()
     Dim lv As MSComctlLib.ListView
     Dim ligne As Long, derniereLigne As Long
     Dim dtr As String
-    Dim vMan As Variant, vFrs As Variant, vCat As Variant
-    Dim resSpare As Variant, resRepair As Variant
     Dim li As MSComctlLib.ListItem
     Dim nbAjoutees As Long
 
@@ -414,31 +412,21 @@ Public Sub SIRUS_RemplirListViewGeneration()
             Call AjouterSubItemMeQ(li, CalculerMeQDTR_Optim(dictTachesATM_Rows, dtr, "TachesATM", cfgTachesATM))
             Call AjouterSubItemMeQ(li, CalculerMeQDTR_Optim(dictEMMST_Rows, dtr, "EMMST", cfgEMMST))
             Call AjouterSubItemMeQ(li, CalculerMeQDTR_Optim(dictProduit_Rows, dtr, "Produit", cfgProduit))
+
+            ' Cols 7 et 8 : prix a date + reference catalogue (Spare puis Repair).
+            Call AjouterSubItemColore(li, TexteSourcePrix(dtr, "Prix SPARE catalogue a date_PRODUIT", _
+                 "Dates de validite des prix SPARE connus sur Projet (ASL)_PRODUIT"), False)
+            Call AjouterSubItemColore(li, TexteSourcePrix(dtr, "Prix REPAIR catalogue a date_PRODUIT", _
+                 "Dates de validite des prix REPAIR connus sur Projet (ASL)_PRODUIT"), False)
         Else
             Call AjouterSubItemColore(li, "", False)
             Call AjouterSubItemColore(li, "", False)
             Call AjouterSubItemColore(li, "", False)
             Call AjouterSubItemColore(li, "", False)
             Call AjouterSubItemColore(li, "", False)
+            Call AjouterSubItemColore(li, "", False)
+            Call AjouterSubItemColore(li, "", False)
         End If
-
-        ' Qualite SPARE (Manuel / Alstom FRS / ISP catalogue)
-        vMan = LireCellule(wsPBS, ligne, DATA_ASL_type.PrixManuelSpare)
-        vFrs = LireCellule(wsPBS, ligne, DATA_ASL_type.CoutSpare_AlstomFR_FRS)
-        vCat = LireCellule(wsPBS, ligne, DATA_ASL_type.ISP_TIS_FCS)
-        resSpare = EvaluerQualitePrix(vMan, vFrs, vCat)
-        Call AjouterSubItemColore(li, CStr(resSpare(0)), False, CouleurQualite(CStr(resSpare(0)), CStr(resSpare(2))))
-        Call AjouterSubItemColore(li, CStr(resSpare(1)), False)
-        Call AjouterSubItemColore(li, CStr(resSpare(2)), False)
-
-        ' Qualite REPAIR (Manuel / Alstom FRS / ISP catalogue)
-        vMan = LireCellule(wsPBS, ligne, DATA_ASL_type.PrixManuelRepair)
-        vFrs = LireCellule(wsPBS, ligne, DATA_ASL_type.PrixRepair_Alstom_FRS)
-        vCat = LireCellule(wsPBS, ligne, DATA_ASL_type.PrixRepa_ISP)
-        resRepair = EvaluerQualitePrix(vMan, vFrs, vCat)
-        Call AjouterSubItemColore(li, CStr(resRepair(0)), False, CouleurQualite(CStr(resRepair(0)), CStr(resRepair(2))))
-        Call AjouterSubItemColore(li, CStr(resRepair(1)), False)
-        Call AjouterSubItemColore(li, CStr(resRepair(2)), False)
 
 SuivanteLigne:
     Next ligne
@@ -845,6 +833,47 @@ Private Function LireCellule(ByVal ws As Worksheet, ByVal ligne As Long, ByVal c
         Exit Function
     End If
     LireCellule = ws.Cells(ligne, colonne).Value
+End Function
+
+
+' =========================================================================
+' FONCTION: TexteSourcePrix
+' Texte affiche dans les colonnes "Source Prix Spare / Repair" de la
+' ListView Generation : prix a date + reference catalogue du DTR.
+'
+' Entrees : dtr, sColPrix = colonne prix de la feuille Produit,
+'           sColRef = colonne portant la reference catalogue du prix.
+' Sortie  : "1 250,00 | D&IS Catalogue v25_05", le prix seul ou la reference
+'           seule si l'autre est vide, "" si le DTR est absent de Produit ou
+'           sans prix ni reference.
+'
+' Source : cache dictProduit_Rows (SELECT Produit$ deja fait pour le MeQ).
+' Ces colonnes sont alimentees par formule depuis Produit_SnapShotPrix
+' (dernier prix a date) : pas de requete supplementaire.
+' =========================================================================
+Private Function TexteSourcePrix(ByVal dtr As String, _
+                                 ByVal sColPrix As String, _
+                                 ByVal sColRef As String) As String
+    Dim row As Object
+    Dim sPrix As String
+    Dim sRef As String
+
+    TexteSourcePrix = ""
+    If dictProduit_Rows Is Nothing Then Exit Function
+    If Not dictProduit_Rows.Exists(dtr) Then Exit Function
+
+    Set row = dictProduit_Rows(dtr)(1)
+    If row.Exists(sColPrix) Then sPrix = Trim$(NzSafeStr(row(sColPrix)))
+    If row.Exists(sColRef) Then sRef = Trim$(NzSafeStr(row(sColRef)))
+
+    ' Prix numerique : format lisible. Sinon (ex. "On request") : texte brut.
+    If IsNumeric(sPrix) Then sPrix = Format$(CDbl(sPrix), "#,##0.00")
+
+    If LenB(sPrix) > 0 And LenB(sRef) > 0 Then
+        TexteSourcePrix = sPrix & " | " & sRef
+    Else
+        TexteSourcePrix = sPrix & sRef
+    End If
 End Function
 
 
